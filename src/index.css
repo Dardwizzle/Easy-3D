@@ -1,0 +1,111 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --e3d-bg: #eef1f5;
+  --e3d-surface: #ffffff;
+  --e3d-surface-2: #f4f6f9;
+  --e3d-surface-hover: #e8ecf2;
+  --e3d-border: #d8dee6;
+  --e3d-text: #111827;
+  --e3d-text-muted: #526071;
+  --e3d-accent: #2563eb;
+  --e3d-accent-secondary: #0ea5e9;
+  --e3d-accent-fg: #ffffff;
+  --e3d-viewport-bg: #dde3ec;
+}
+
+.dark {
+  --e3d-bg: #0f1217;
+  --e3d-surface: #171b22;
+  --e3d-surface-2: #1e242e;
+  --e3d-surface-hover: #262e3b;
+  --e3d-border: #2a3240;
+  --e3d-text: #f1f5f9;
+  --e3d-text-muted: #94a3b8;
+  --e3d-accent: #3b82f6;
+  --e3d-accent-secondary: #38bdf8;
+  --e3d-accent-fg: #ffffff;
+  --e3d-viewport-bg: #131720;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: var(--e3d-bg);
+    color: var(--e3d-text);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .font-mono,
+  .tabular-nums {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Precision thin scrollbars for studio panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--e3d-border);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--e3d-text-muted);
+}
+
+/* Custom range slider styling */
+input[type="range"].e3d-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--e3d-border);
+  outline: none;
+}
+
+input[type="range"].e3d-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--e3d-accent);
+  cursor: pointer;
+  border: 2px solid var(--e3d-surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+input[type="range"].e3d-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--e3d-accent);
+  cursor: pointer;
+  border: 2px solid var(--e3d-surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Easy 3D",
+  "description": "A modern, intuitive 3D modelling studio for 3D printing — featuring primitives, Booleans, split, hollow, emboss, fillet, chamfer, mesh repair, and STL/OBJ/3MF import and export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
