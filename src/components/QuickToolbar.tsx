@@ -98,8 +98,9 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
   };
 
   /**
-   * 3D-Builder-inspired labeled icon tile: large descriptive 22px isometric icon
-   * stacked directly above an always-visible plain-English label.
+   * 3D-Builder-inspired tactile 3D button tile: refined raised keycap surface with
+   * top highlight, grounded bottom bevel, physical press feedback, large 22px isometric
+   * icon, and an always-visible plain-English label.
    */
   const ToolTile: React.FC<{
     icon: React.ReactNode;
@@ -117,16 +118,36 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
       draggable={Boolean(draggablePrimitive)}
       onDragStart={draggablePrimitive ? (e) => startPrimitiveDrag(e, draggablePrimitive) : undefined}
       onClick={onClick}
-      className="h-12 min-w-[46px] px-1.5 flex flex-col items-center justify-center gap-0.5 rounded-lg transition-all whitespace-nowrap shrink-0 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer select-none"
+      className={`h-[48px] min-w-[46px] px-1.5 flex flex-col items-center justify-center gap-0.5 rounded-lg border transition-[transform,background-color,box-shadow] duration-150 whitespace-nowrap shrink-0 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer select-none ${
+        active
+          ? 'translate-y-[1px]'
+          : disabled
+          ? ''
+          : 'hover:-translate-y-[1px] active:translate-y-[1px]'
+      }`}
       style={{
-        backgroundColor: active ? 'var(--e3d-accent)' : 'transparent',
+        backgroundColor: active ? 'var(--e3d-accent)' : 'var(--e3d-surface)',
+        borderColor: active ? 'var(--e3d-accent)' : 'var(--e3d-border)',
         color: active ? 'var(--e3d-accent-fg)' : 'var(--e3d-text)',
+        boxShadow: disabled
+          ? 'none'
+          : active
+          ? 'inset 0 2px 4px rgba(0,0,0,0.28), 0 0 0 1px var(--e3d-accent)'
+          : 'inset 0 1px 0 rgba(255,255,255,0.12), 0 2px 0 rgba(0,0,0,0.26), 0 3px 5px rgba(0,0,0,0.14)',
       }}
       onMouseEnter={(e) => {
-        if (!active && !disabled) e.currentTarget.style.backgroundColor = 'var(--e3d-surface-hover)';
+        if (!active && !disabled) {
+          e.currentTarget.style.backgroundColor = 'var(--e3d-surface-hover)';
+          e.currentTarget.style.boxShadow =
+            'inset 0 1px 0 rgba(255,255,255,0.16), 0 3px 0 rgba(0,0,0,0.28), 0 5px 8px rgba(0,0,0,0.18)';
+        }
       }}
       onMouseLeave={(e) => {
-        if (!active) e.currentTarget.style.backgroundColor = 'transparent';
+        if (!active && !disabled) {
+          e.currentTarget.style.backgroundColor = 'var(--e3d-surface)';
+          e.currentTarget.style.boxShadow =
+            'inset 0 1px 0 rgba(255,255,255,0.12), 0 2px 0 rgba(0,0,0,0.26), 0 3px 5px rgba(0,0,0,0.14)';
+        }
       }}
     >
       <span className="flex items-center justify-center leading-none">{icon}</span>
@@ -151,26 +172,31 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
 
   return (
     <div
-      className="h-[58px] px-2.5 flex items-center gap-0.5 border-b overflow-x-auto shrink-0 relative z-20"
+      className="h-[62px] px-2.5 flex items-center gap-1 border-b overflow-x-auto shrink-0 relative z-20"
       style={{
         backgroundColor: 'var(--e3d-surface-2)',
         borderColor: 'var(--e3d-border)',
       }}
     >
-      {/* Compact Stacked Undo / Redo */}
-      <div className="flex flex-col gap-0.5 shrink-0">
+      {/* Compact Stacked Tactile Undo / Redo */}
+      <div className="flex flex-col gap-1 shrink-0">
         <button
           type="button"
           title="Undo (Ctrl+Z)"
           disabled={!canUndo}
           onClick={() => onAction('edit:undo')}
-          className="h-[22px] px-2 flex items-center gap-1 rounded text-[10px] font-medium transition-colors whitespace-nowrap disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
-          style={{ color: 'var(--e3d-text)' }}
+          className="h-[22px] px-2 flex items-center gap-1 rounded border text-[10px] font-medium transition-[transform,background-color] duration-150 whitespace-nowrap disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer active:translate-y-[1px]"
+          style={{
+            backgroundColor: 'var(--e3d-surface)',
+            borderColor: 'var(--e3d-border)',
+            color: 'var(--e3d-text)',
+            boxShadow: canUndo ? 'inset 0 1px 0 rgba(255,255,255,0.1), 0 1.5px 0 rgba(0,0,0,0.24)' : 'none',
+          }}
           onMouseEnter={(e) => {
             if (canUndo) e.currentTarget.style.backgroundColor = 'var(--e3d-surface-hover)';
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'transparent';
+            e.currentTarget.style.backgroundColor = 'var(--e3d-surface)';
           }}
         >
           <Undo2 className="w-3 h-3 shrink-0" />
@@ -181,13 +207,18 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
           title="Redo (Ctrl+Y)"
           disabled={!canRedo}
           onClick={() => onAction('edit:redo')}
-          className="h-[22px] px-2 flex items-center gap-1 rounded text-[10px] font-medium transition-colors whitespace-nowrap disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
-          style={{ color: 'var(--e3d-text)' }}
+          className="h-[22px] px-2 flex items-center gap-1 rounded border text-[10px] font-medium transition-[transform,background-color] duration-150 whitespace-nowrap disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer active:translate-y-[1px]"
+          style={{
+            backgroundColor: 'var(--e3d-surface)',
+            borderColor: 'var(--e3d-border)',
+            color: 'var(--e3d-text)',
+            boxShadow: canRedo ? 'inset 0 1px 0 rgba(255,255,255,0.1), 0 1.5px 0 rgba(0,0,0,0.24)' : 'none',
+          }}
           onMouseEnter={(e) => {
             if (canRedo) e.currentTarget.style.backgroundColor = 'var(--e3d-surface-hover)';
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'transparent';
+            e.currentTarget.style.backgroundColor = 'var(--e3d-surface)';
           }}
         >
           <Redo2 className="w-3 h-3 shrink-0" />

@@ -170,16 +170,47 @@ export const Split3DIcon: React.FC<IconProps> = ({ className = 'w-[22px] h-[22px
   </svg>
 );
 
-/** 3D Builder Emboss: 3D surface slab with raised extruded letter "A" */
+/** 3D Builder Emboss: chunky extruded 3D block letter "T" rising off a 3D surface plate */
 export const Emboss3DIcon: React.FC<IconProps> = ({ className = 'w-[22px] h-[22px]' }) => (
   <svg {...baseProps} className={className}>
-    {/* Base slab */}
-    <polygon points="2.8,17.2 7.2,13.8 21.2,13.8 16.8,17.2" fill="currentColor" fillOpacity="0.14" />
-    <path d="M2.8 17.2v3h14l4.4-3.4v-3" fill="currentColor" fillOpacity="0.2" />
-    <path d="M16.8 17.2v3" />
-    {/* Raised 3D letter A sitting on slab */}
-    <path d="M8.2 14.5L12 4.2l3.8 10.3" strokeWidth="2.1" />
-    <path d="M9.6 11.2h4.8" strokeWidth="1.9" />
+    {/* 3D base surface slab */}
+    <path
+      d="M2.5 18.8l3.6-2.6h15.4l-3.6 2.6z"
+      fill="currentColor"
+      fillOpacity="0.12"
+      strokeOpacity="0.7"
+    />
+    <path
+      d="M2.5 18.8v2h15.4l3.6-2.6v-2"
+      fill="currentColor"
+      fillOpacity="0.18"
+      strokeOpacity="0.7"
+    />
+    {/* 3D extruded top roof of letter T */}
+    <polygon
+      points="4.8,5.2 7.6,3 18.6,3 15.8,5.2"
+      fill="currentColor"
+      fillOpacity="0.14"
+    />
+    {/* 3D extruded right side of top bar */}
+    <polygon
+      points="15.8,5.2 18.6,3 18.6,6.4 15.8,8.6"
+      fill="currentColor"
+      fillOpacity="0.42"
+    />
+    {/* 3D extruded right side of vertical stem */}
+    <polygon
+      points="12,8.6 14.8,6.4 14.8,14.8 12,17"
+      fill="currentColor"
+      fillOpacity="0.42"
+    />
+    {/* Bold front face of raised 3D letter T */}
+    <polygon
+      points="4.8,5.2 15.8,5.2 15.8,8.6 12,8.6 12,17 8.6,17 8.6,8.6 4.8,8.6"
+      fill="currentColor"
+      fillOpacity="0.26"
+      strokeWidth="1.75"
+    />
   </svg>
 );
 
