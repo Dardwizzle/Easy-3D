@@ -711,6 +711,7 @@ export default function App() {
           ...opts,
           targetPart: target,
           existingCount: parts.length,
+          existingParts: parts,
         });
         pushHistory();
         if (opts.mode === 'standalone' || !target) {
@@ -719,8 +720,13 @@ export default function App() {
           setParts((prev) => prev.map((p) => (p.id === target.id ? result : p)));
         }
         setSelectedIds([result.id]);
+        setSelectedEdges([]);
         setActiveTool('select');
-        notify(`Applied ${opts.mode === 'standalone' ? '3D text' : opts.mode} cleanly.`);
+        notify(
+          opts.mode === 'standalone'
+            ? `Created standalone ${opts.kind === 'text' ? '3D Text' : '3D Stamp'} "${result.name}" on the build plate.`
+            : `Applied ${opts.mode === 'emboss' ? 'emboss' : 'engrave'} cleanly.`
+        );
       } catch (err) {
         notify(err instanceof Error ? err.message : 'Emboss failed.', 'error');
       }

@@ -26,6 +26,7 @@ import {
 } from '../types/model';
 import {
   computeSplitPlaneTransform,
+  createCleanFeatureEdgesGeometry,
   deserializeGeometry,
   extractSelectableEdges,
 } from '../engine/geometryKernel';
@@ -2402,7 +2403,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
             : 0.22;
 
         if (!entry.edges) {
-          const edgeGeo = new THREE.EdgesGeometry(entry.mesh.geometry, 24);
+          const edgeGeo = createCleanFeatureEdgesGeometry(entry.mesh.geometry, 24);
           const edgeMat = new THREE.LineBasicMaterial({
             color: edgeColor,
             transparent: true,

@@ -1224,6 +1224,14 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               ))}
             </div>
 
+            <p className="text-[11px] leading-relaxed" style={{ color: 'var(--e3d-text-muted)' }}>
+              {embossMode === 'emboss'
+                ? 'Raises 3D text or a stamp out of the selected face of your part.'
+                : embossMode === 'deboss'
+                ? 'Carves recessed text or a stamp cleanly into the selected face.'
+                : 'Creates a separate, standalone 3D-printable text or stamp object on the build plate.'}
+            </p>
+
             {embossMode !== 'standalone' && !primaryPart && (
               <p className="text-xs text-amber-500">
                 Select a target part first, or switch to &ldquo;3D Text&rdquo; to place standalone text on the build plate.
@@ -1347,21 +1355,23 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               />
             </div>
 
-            <div className="space-y-1">
-              <div className="flex justify-between text-xs">
-                <span>Edge Bevel</span>
-                <span className="font-mono tabular-nums">{formatUnit(embossBevel, units)}</span>
+            {embossMode !== 'deboss' && (
+              <div className="space-y-1">
+                <div className="flex justify-between text-xs">
+                  <span>Edge Bevel</span>
+                  <span className="font-mono tabular-nums">{formatUnit(embossBevel, units)}</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={1.2}
+                  step={0.1}
+                  value={embossBevel}
+                  onChange={(e) => setEmbossBevel(Number(e.target.value))}
+                  className="w-full e3d-slider"
+                />
               </div>
-              <input
-                type="range"
-                min={0}
-                max={1.2}
-                step={0.1}
-                value={embossBevel}
-                onChange={(e) => setEmbossBevel(Number(e.target.value))}
-                className="w-full e3d-slider"
-              />
-            </div>
+            )}
 
             <button
               type="button"

@@ -762,10 +762,10 @@ export function buildEmbossStampGeometry(options: {
   const extrudeOpts: THREE.ExtrudeGeometryOptions = {
     depth: Math.max(0.5, options.depthMm),
     bevelEnabled: options.bevelMm > 0.05,
-    bevelThickness: Math.min(options.bevelMm, options.depthMm * 0.4),
-    bevelSize: Math.min(options.bevelMm, options.sizeMm * 0.08),
-    bevelSegments: 2,
-    curveSegments: 16,
+    bevelThickness: Math.min(options.bevelMm, options.depthMm * 0.35),
+    bevelSize: Math.min(options.bevelMm, options.sizeMm * 0.07),
+    bevelSegments: 1,
+    curveSegments: 10,
   };
 
   const geos = shapes.map((s) => prepareGeometryForCSG(new THREE.ExtrudeGeometry(s, extrudeOpts)));
@@ -789,31 +789,63 @@ export function applyEmbossOperation(options: {
   depthMm: number;
   bevelMm: number;
   existingCount: number;
+  existingParts?: ScenePart[];
 }): ScenePart {
-  // Standalone 3D Text / Stamp placed on bed
+  // Standalone 3D Text / Stamp placed cleanly on an open area of the build plate
   if (options.mode === 'standalone' || !options.targetPart) {
-    const geo = buildEmbossStampGeometry({
+    const rawGeo = buildEmbossStampGeometry({
       kind: options.kind,
       text: options.text,
       stampShape: options.stampShape,
       sizeMm: options.sizeMm,
-      depthMm: options.depthMm,
+      depthMm: Math.max(1.2, options.depthMm),
       bevelMm: options.bevelMm,
     });
-    geo.rotateX(-Math.PI / 2);
+    rawGeo.rotateX(-Math.PI / 2);
+    const geo = computeCreaseNormals(rawGeo, 34);
+    rawGeo.dispose();
     geo.computeBoundingBox();
-    const h = geo.boundingBox!.max.y - geo.boundingBox!.min.y;
+    const bb = geo.boundingBox!;
+    const h = bb.max.y - bb.min.y;
+    const textW = bb.max.x - bb.min.x;
+    const textD = bb.max.z - bb.min.z;
     geo.center();
+
+    // Avoid burying standalone 3D Text inside existing models at the center of the build plate!
+    let placeX = 0;
+    let placeZ = 0;
+    const visibleExisting = (options.existingParts ?? []).filter((p) => p.visible);
+    if (visibleExisting.length > 0) {
+      let overlapsCenter = false;
+      let frontMostZ = -Infinity;
+      for (const ep of visibleExisting) {
+        const eb = getPartWorldBoundingBox(ep);
+        if (
+          eb.max.x > -textW * 0.5 - 2 &&
+          eb.min.x < textW * 0.5 + 2 &&
+          eb.max.z > -textD * 0.5 - 2 &&
+          eb.min.z < textD * 0.5 + 2
+        ) {
+          overlapsCenter = true;
+        }
+        if (eb.max.z > frontMostZ) {
+          frontMostZ = eb.max.z;
+        }
+      }
+      if (overlapsCenter && Number.isFinite(frontMostZ)) {
+        placeZ = Math.min(95, frontMostZ + textD * 0.5 + 10);
+      }
+    }
 
     const part: ScenePart = {
       id: generateId('text'),
-      name: options.kind === 'text' ? `Text "${options.text.trim() || 'EASY 3D'}"` : `Stamp (${options.stampShape})`,
+      name: options.kind === 'text' ? `3D Text "${options.text.trim() || 'EASY 3D'}"` : `3D Stamp (${options.stampShape})`,
       groupId: null,
       visible: true,
       locked: false,
       color: PART_PALETTE[options.existingCount % PART_PALETTE.length],
       materialPreset: 'pla-matte',
-      position: [0, h / 2, 0],
+      position: [placeX, h / 2, placeZ],
       rotation: [0, 0, 0],
       scale: [1, 1, 1],
       geometryData: serializeGeometry(geo),
@@ -829,8 +861,11 @@ export function applyEmbossOperation(options: {
   const box = targetGeo.boundingBox!;
   const center = new THREE.Vector3();
   box.getCenter(center);
+  const boxSize = new THREE.Vector3();
+  box.getSize(boxSize);
 
-  // Add slight embed overlap so CSG Boolean fuses/carves cleanly without coplanar z-fighting
+  // Add slight embed overlap so CSG Boolean fuses/carves cleanly without coplanar z-fighting.
+  // For deboss (engrave), disable bevel on the cutter so recessed pockets have crisp vertical walls.
   const overlap = Math.min(2.0, Math.max(0.6, options.depthMm * 0.5));
   const stampGeo = buildEmbossStampGeometry({
     kind: options.kind,
@@ -838,8 +873,27 @@ export function applyEmbossOperation(options: {
     stampShape: options.stampShape,
     sizeMm: options.sizeMm,
     depthMm: options.depthMm + overlap,
-    bevelMm: options.bevelMm,
+    bevelMm: options.mode === 'deboss' ? 0 : options.bevelMm,
   });
+
+  // Auto-fit stamp only if it would spill past the target face boundaries (preserving exact size whenever it fits)
+  stampGeo.computeBoundingBox();
+  const rawStampSize = new THREE.Vector3();
+  stampGeo.boundingBox!.getSize(rawStampSize);
+  const faceAvailW =
+    options.face === 'left' || options.face === 'right' ? boxSize.z : boxSize.x;
+  const faceAvailH =
+    options.face === 'top' || options.face === 'bottom' ? boxSize.z : boxSize.y;
+  const maxW = Math.max(4, faceAvailW * 0.9);
+  const maxH = Math.max(4, faceAvailH * 0.9);
+  const fitScale = Math.min(
+    1,
+    rawStampSize.x > 1e-4 ? maxW / rawStampSize.x : 1,
+    rawStampSize.y > 1e-4 ? maxH / rawStampSize.y : 1
+  );
+  if (fitScale < 0.999) {
+    stampGeo.scale(fitScale, fitScale, 1);
+  }
 
   // Orient stamp so its local +Z points outward along the chosen face normal
   const faceDir = new THREE.Vector3();
@@ -891,7 +945,9 @@ export function applyEmbossOperation(options: {
 
   const targetBrush = new Brush(targetGeo);
   targetBrush.updateMatrixWorld(true);
-  const stampBrush = new Brush(prepareGeometryForCSG(stampGeo));
+  const preparedStamp = prepareGeometryForCSG(stampGeo);
+  stampGeo.dispose();
+  const stampBrush = new Brush(preparedStamp);
   stampBrush.updateMatrixWorld(true);
 
   const csgRes = csgEvaluator.evaluate(
@@ -901,10 +957,13 @@ export function applyEmbossOperation(options: {
   );
 
   targetGeo.dispose();
-  stampGeo.dispose();
+  preparedStamp.dispose();
 
-  const finalGeo = prepareGeometryForCSG(csgRes.geometry);
+  const manifoldGeo = resolveTJunctions(csgRes.geometry);
   csgRes.geometry.dispose();
+  const finalGeo = computeCreaseNormals(manifoldGeo, 34);
+  manifoldGeo.dispose();
+
   const { geometryData, position } = recenterWorldGeometry(finalGeo);
   finalGeo.dispose();
 
@@ -966,6 +1025,316 @@ function isPointNearSelectedEdges(
 }
 
 /**
+ * Builds crisp CAD feature-edge line segments (similar to THREE.EdgesGeometry) while
+ * suppressing coplanar interior T-junction edges left by CSG operations (Emboss, Deboss,
+ * Boolean Subtract/Combine, Split). Flat faces stay 100% clean without spiderweb mesh lines.
+ */
+export function createCleanFeatureEdgesGeometry(
+  input: THREE.BufferGeometry,
+  thresholdAngleDeg = 24
+): THREE.BufferGeometry {
+  const posAttr = input.getAttribute('position');
+  if (!posAttr || posAttr.count < 3) {
+    return new THREE.BufferGeometry();
+  }
+
+  const idxAttr = input.getIndex();
+  const triCount = idxAttr ? Math.floor(idxAttr.count / 3) : Math.floor(posAttr.count / 3);
+
+  // 27-cell neighbor-aware spatial weld (1.5e-3 mm) so CSG split vertices unify reliably
+  const weldTol = 1.5e-3;
+  const weldTolSq = weldTol * weldTol;
+  const invCell = 1 / weldTol;
+  const grid = new Map<string, number[]>();
+  const verts: THREE.Vector3[] = [];
+  const vertMap = new Int32Array(posAttr.count);
+
+  for (let i = 0; i < posAttr.count; i++) {
+    const x = posAttr.getX(i);
+    const y = posAttr.getY(i);
+    const z = posAttr.getZ(i);
+    const cx = Math.floor(x * invCell);
+    const cy = Math.floor(y * invCell);
+    const cz = Math.floor(z * invCell);
+
+    let foundIdx = -1;
+    let bestDistSq = weldTolSq;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const bucket = grid.get(`${cx + dx}_${cy + dy}_${cz + dz}`);
+          if (!bucket) continue;
+          for (let b = 0; b < bucket.length; b++) {
+            const vi = bucket[b];
+            const v = verts[vi];
+            const ddx = v.x - x;
+            const ddy = v.y - y;
+            const ddz = v.z - z;
+            const dSq = ddx * ddx + ddy * ddy + ddz * ddz;
+            if (dSq < bestDistSq) {
+              bestDistSq = dSq;
+              foundIdx = vi;
+            }
+          }
+        }
+      }
+    }
+
+    if (foundIdx !== -1) {
+      vertMap[i] = foundIdx;
+    } else {
+      const vi = verts.length;
+      verts.push(new THREE.Vector3(x, y, z));
+      vertMap[i] = vi;
+      const cellKey = `${cx}_${cy}_${cz}`;
+      const bucket = grid.get(cellKey);
+      if (bucket) bucket.push(vi);
+      else grid.set(cellKey, [vi]);
+    }
+  }
+
+  interface TriRecord {
+    a: number;
+    b: number;
+    c: number;
+    nx: number;
+    ny: number;
+    nz: number;
+    d: number;
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+    minZ: number;
+    maxZ: number;
+  }
+
+  const tris: TriRecord[] = [];
+  const edgeFaces = new Map<string, { u: number; v: number; faces: number[] }>();
+  const planeBuckets = new Map<string, number[]>();
+
+  const ab = new THREE.Vector3();
+  const ac = new THREE.Vector3();
+  const cross = new THREE.Vector3();
+
+  for (let t = 0; t < triCount; t++) {
+    const raw0 = idxAttr ? idxAttr.getX(t * 3) : t * 3;
+    const raw1 = idxAttr ? idxAttr.getX(t * 3 + 1) : t * 3 + 1;
+    const raw2 = idxAttr ? idxAttr.getX(t * 3 + 2) : t * 3 + 2;
+    const a = vertMap[raw0];
+    const b = vertMap[raw1];
+    const c = vertMap[raw2];
+    if (a === b || b === c || c === a) continue;
+
+    const va = verts[a];
+    const vb = verts[b];
+    const vc = verts[c];
+    ab.subVectors(vb, va);
+    ac.subVectors(vc, va);
+    cross.crossVectors(ab, ac);
+    const len = cross.length();
+    if (len < 2e-6) continue;
+
+    const nx = cross.x / len;
+    const ny = cross.y / len;
+    const nz = cross.z / len;
+    const d = nx * va.x + ny * va.y + nz * va.z;
+
+    const fi = tris.length;
+    tris.push({
+      a,
+      b,
+      c,
+      nx,
+      ny,
+      nz,
+      d,
+      minX: Math.min(va.x, vb.x, vc.x),
+      maxX: Math.max(va.x, vb.x, vc.x),
+      minY: Math.min(va.y, vb.y, vc.y),
+      maxY: Math.max(va.y, vb.y, vc.y),
+      minZ: Math.min(va.z, vb.z, vc.z),
+      maxZ: Math.max(va.z, vb.z, vc.z),
+    });
+
+    // Quantized plane bucket so single-face coplanar T-junction checks are O(1)
+    const pk = `${Math.round(nx * 10)}_${Math.round(ny * 10)}_${Math.round(nz * 10)}_${Math.round(d * 5)}`;
+    const pb = planeBuckets.get(pk);
+    if (pb) pb.push(fi);
+    else planeBuckets.set(pk, [fi]);
+
+    const pairs: Array<[number, number]> = [
+      [a, b],
+      [b, c],
+      [c, a],
+    ];
+    for (let p = 0; p < 3; p++) {
+      const u = pairs[p][0] < pairs[p][1] ? pairs[p][0] : pairs[p][1];
+      const v = pairs[p][0] < pairs[p][1] ? pairs[p][1] : pairs[p][0];
+      const ek = `${u}_${v}`;
+      const entry = edgeFaces.get(ek);
+      if (entry) entry.faces.push(fi);
+      else edgeFaces.set(ek, { u, v, faces: [fi] });
+    }
+  }
+
+  const cosThresh = Math.cos(THREE.MathUtils.degToRad(thresholdAngleDeg));
+  const outPositions: number[] = [];
+
+  const pointToSeg2DSq = (
+    px: number,
+    py: number,
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number
+  ): number => {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+    let t = 0;
+    if (lenSq > 1e-12) {
+      t = ((px - ax) * dx + (py - ay) * dy) / lenSq;
+      if (t < 0) t = 0;
+      else if (t > 1) t = 1;
+    }
+    const rx = px - (ax + dx * t);
+    const ry = py - (ay + dy * t);
+    return rx * rx + ry * ry;
+  };
+
+  // Helper: check if point (px, py, pz) lies inside or within 0.12 mm of coplanar triangle `tr`
+  const pointNearCoplanarTri = (px: number, py: number, pz: number, tr: TriRecord): boolean => {
+    const pad = 0.12;
+    const padSq = pad * pad;
+    if (
+      px < tr.minX - pad || px > tr.maxX + pad ||
+      py < tr.minY - pad || py > tr.maxY + pad ||
+      pz < tr.minZ - pad || pz > tr.maxZ + pad
+    ) {
+      return false;
+    }
+    const planeDist = Math.abs(tr.nx * px + tr.ny * py + tr.nz * pz - tr.d);
+    if (planeDist > pad) return false;
+
+    const va = verts[tr.a];
+    const vb = verts[tr.b];
+    const vc = verts[tr.c];
+
+    // Project onto the 2D plane perpendicular to the largest normal component
+    const ax = Math.abs(tr.nx);
+    const ay = Math.abs(tr.ny);
+    const az = Math.abs(tr.nz);
+    let p0: number, p1: number, a0: number, a1: number, b0: number, b1: number, c0: number, c1: number;
+    if (ax >= ay && ax >= az) {
+      p0 = py; p1 = pz; a0 = va.y; a1 = va.z; b0 = vb.y; b1 = vb.z; c0 = vc.y; c1 = vc.z;
+    } else if (ay >= ax && ay >= az) {
+      p0 = px; p1 = pz; a0 = va.x; a1 = va.z; b0 = vb.x; b1 = vb.z; c0 = vc.x; c1 = vc.z;
+    } else {
+      p0 = px; p1 = py; a0 = va.x; a1 = va.y; b0 = vb.x; b1 = vb.y; c0 = vc.x; c1 = vc.y;
+    }
+
+    // 1. Exact Euclidean proximity to any of the 3 edges (handles arbitrarily thin needle triangles)
+    if (
+      pointToSeg2DSq(p0, p1, a0, a1, b0, b1) <= padSq ||
+      pointToSeg2DSq(p0, p1, b0, b1, c0, c1) <= padSq ||
+      pointToSeg2DSq(p0, p1, c0, c1, a0, a1) <= padSq
+    ) {
+      return true;
+    }
+
+    // 2. Strict interior test via 2D cross products
+    const s1 = (b0 - a0) * (p1 - a1) - (b1 - a1) * (p0 - a0);
+    const s2 = (c0 - b0) * (p1 - b1) - (c1 - b1) * (p0 - b0);
+    const s3 = (a0 - c0) * (p1 - c1) - (a1 - c1) * (p0 - c0);
+    return (s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0);
+  };
+
+  for (const { u, v, faces } of edgeFaces.values()) {
+    const va = verts[u];
+    const vb = verts[v];
+
+    if (faces.length >= 2) {
+      let sharp = false;
+      for (let i = 0; i < faces.length && !sharp; i++) {
+        const fi = tris[faces[i]];
+        for (let j = i + 1; j < faces.length; j++) {
+          const fj = tris[faces[j]];
+          const dot = fi.nx * fj.nx + fi.ny * fj.ny + fi.nz * fj.nz;
+          if (Math.abs(dot) < cosThresh) {
+            sharp = true;
+            break;
+          }
+        }
+      }
+      if (sharp) {
+        outPositions.push(va.x, va.y, va.z, vb.x, vb.y, vb.z);
+      }
+    } else if (faces.length === 1) {
+      // Single-face edge: suppress if it is a coplanar interior CSG T-junction on a flat face!
+      const f0 = faces[0];
+      const tr0 = tris[f0];
+      const mx = (va.x + vb.x) * 0.5;
+      const my = (va.y + vb.y) * 0.5;
+      const mz = (va.z + vb.z) * 0.5;
+
+      // Also probe slightly outside edge (u, v) on tr0's plane to see if another coplanar triangle lies right across it
+      const oppIdx = tr0.a !== u && tr0.a !== v ? tr0.a : tr0.b !== u && tr0.b !== v ? tr0.b : tr0.c;
+      const vOpp = verts[oppIdx];
+      const ex = vb.x - va.x, ey = vb.y - va.y, ez = vb.z - va.z;
+      // In-plane normal perpendicular to edge (u,v)
+      let px = tr0.ny * ez - tr0.nz * ey;
+      let py = tr0.nz * ex - tr0.nx * ez;
+      let pz = tr0.nx * ey - tr0.ny * ex;
+      const plen = Math.hypot(px, py, pz);
+      let probeX = mx, probeY = my, probeZ = mz;
+      if (plen > 1e-6) {
+        px /= plen; py /= plen; pz /= plen;
+        // Ensure probe points AWAY from tr0's opposite vertex (across the edge!)
+        if ((vOpp.x - mx) * px + (vOpp.y - my) * py + (vOpp.z - mz) * pz > 0) {
+          px = -px; py = -py; pz = -pz;
+        }
+        probeX = mx + px * 0.03;
+        probeY = my + py * 0.03;
+        probeZ = mz + pz * 0.03;
+      }
+
+      let isCoplanarTJunction = false;
+      const bnx = Math.round(tr0.nx * 10);
+      const bny = Math.round(tr0.ny * 10);
+      const bnz = Math.round(tr0.nz * 10);
+      const bd = Math.round(tr0.d * 5);
+
+      for (let dd = -1; dd <= 1 && !isCoplanarTJunction; dd++) {
+        const candidates = planeBuckets.get(`${bnx}_${bny}_${bnz}_${bd + dd}`);
+        if (!candidates) continue;
+        for (let ci = 0; ci < candidates.length; ci++) {
+          const fi = candidates[ci];
+          if (fi === f0) continue;
+          const tr1 = tris[fi];
+          if (tr0.nx * tr1.nx + tr0.ny * tr1.ny + tr0.nz * tr1.nz < 0.96) continue;
+          if (
+            pointNearCoplanarTri(mx, my, mz, tr1) ||
+            pointNearCoplanarTri(probeX, probeY, probeZ, tr1)
+          ) {
+            isCoplanarTJunction = true;
+            break;
+          }
+        }
+      }
+
+      if (!isCoplanarTJunction) {
+        outPositions.push(va.x, va.y, va.z, vb.x, vb.y, vb.z);
+      }
+    }
+  }
+
+  const outGeo = new THREE.BufferGeometry();
+  outGeo.setAttribute('position', new THREE.Float32BufferAttribute(outPositions, 3));
+  return outGeo;
+}
+
+/**
  * Extracts logical, individually selectable edges (straight edges & smooth curved rims)
  * in world space (mm) from a 3D part.
  */
@@ -974,7 +1343,7 @@ export function extractSelectableEdges(
   thresholdAngleDeg = 22
 ): SelectableEdge[] {
   const worldGeo = bakePartToWorldGeometry(part);
-  const edgesGeo = new THREE.EdgesGeometry(worldGeo, thresholdAngleDeg);
+  const edgesGeo = createCleanFeatureEdgesGeometry(worldGeo, thresholdAngleDeg);
   worldGeo.dispose();
 
   const posAttr = edgesGeo.getAttribute('position');
