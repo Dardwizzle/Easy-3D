@@ -78,6 +78,8 @@ interface InspectorPanelProps {
   measureState: MeasureState;
   onChangeMeasureState: (next: MeasureState) => void;
   onUpdatePart: (id: string, patch: Partial<ScenePart>, recordHistory?: boolean) => void;
+  dimAnchor: DimensionAnchor;
+  onChangeDimAnchor: (anchor: DimensionAnchor) => void;
   onResizePartDimensions: (id: string, nextDimsMm: [number, number, number], anchor?: DimensionAnchor) => void;
   onRunSplit: () => void;
   onRunHollow: (opts: {
@@ -140,6 +142,8 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   measureState,
   onChangeMeasureState,
   onUpdatePart,
+  dimAnchor,
+  onChangeDimAnchor,
   onResizePartDimensions,
   onRunSplit,
   onRunHollow,
@@ -158,7 +162,6 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
   // Dimensions editing state
   const [lockAspect, setLockAspect] = useState(false);
-  const [dimAnchor, setDimAnchor] = useState<DimensionAnchor>('bottom');
   const dimsMm = useMemo(
     () => (primaryPart ? getPartWorldDimensions(primaryPart) : ([0, 0, 0] as [number, number, number])),
     [primaryPart]
@@ -588,33 +591,66 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     </div>
 
                     {/* Anchor Side Control for Manual Parametric Expansion */}
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <span className="text-[11px] font-medium block" style={{ color: 'var(--e3d-text-muted)' }}>
                         Anchor Side (Fixed When Typing Dimensions)
                       </span>
-                      <div className="grid grid-cols-3 gap-1">
-                        {([
-                          { id: 'bottom', label: 'Bottom' },
-                          { id: 'center', label: 'Center' },
-                          { id: 'left', label: 'Left (-X)' },
-                          { id: 'right', label: 'Right (+X)' },
-                          { id: 'front', label: 'Front (+Z)' },
-                          { id: 'back', label: 'Back (-Z)' },
-                        ] as Array<{ id: DimensionAnchor; label: string }>).map((a) => (
-                          <button
-                            key={a.id}
-                            type="button"
-                            onClick={() => setDimAnchor(a.id)}
-                            className="py-1 px-1.5 rounded border text-[10px] font-medium cursor-pointer"
-                            style={{
-                              backgroundColor: dimAnchor === a.id ? 'var(--e3d-accent)' : 'var(--e3d-surface-2)',
-                              borderColor: dimAnchor === a.id ? 'var(--e3d-accent)' : 'var(--e3d-border)',
-                              color: dimAnchor === a.id ? 'var(--e3d-accent-fg)' : 'var(--e3d-text)',
-                            }}
-                          >
-                            {a.label}
-                          </button>
-                        ))}
+                      <div className="space-y-1">
+                        <div className="grid grid-cols-3 gap-1">
+                          {([
+                            { id: 'top', label: 'Top (+Y)' },
+                            { id: 'bottom', label: 'Bottom (-Y)' },
+                            { id: 'center', label: 'Center' },
+                          ] as Array<{ id: DimensionAnchor; label: string }>).map((a) => {
+                            const active = dimAnchor === a.id;
+                            return (
+                              <button
+                                key={a.id}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => onChangeDimAnchor(a.id)}
+                                className="py-1 px-1.5 rounded border text-[10px] cursor-pointer transition-all"
+                                style={{
+                                  fontWeight: active ? 700 : 500,
+                                  backgroundColor: active ? 'var(--e3d-accent)' : 'var(--e3d-surface-2)',
+                                  borderColor: active ? 'var(--e3d-accent)' : 'var(--e3d-border)',
+                                  color: active ? 'var(--e3d-accent-fg)' : 'var(--e3d-text)',
+                                  boxShadow: active ? '0 0 0 1px var(--e3d-accent)' : 'none',
+                                }}
+                              >
+                                {a.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div className="grid grid-cols-2 gap-1">
+                          {([
+                            { id: 'left', label: 'Left (-X)' },
+                            { id: 'right', label: 'Right (+X)' },
+                            { id: 'front', label: 'Front (+Z)' },
+                            { id: 'back', label: 'Back (-Z)' },
+                          ] as Array<{ id: DimensionAnchor; label: string }>).map((a) => {
+                            const active = dimAnchor === a.id;
+                            return (
+                              <button
+                                key={a.id}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => onChangeDimAnchor(a.id)}
+                                className="py-1 px-1.5 rounded border text-[10px] cursor-pointer transition-all"
+                                style={{
+                                  fontWeight: active ? 700 : 500,
+                                  backgroundColor: active ? 'var(--e3d-accent)' : 'var(--e3d-surface-2)',
+                                  borderColor: active ? 'var(--e3d-accent)' : 'var(--e3d-border)',
+                                  color: active ? 'var(--e3d-accent-fg)' : 'var(--e3d-text)',
+                                  boxShadow: active ? '0 0 0 1px var(--e3d-accent)' : 'none',
+                                }}
+                              >
+                                {a.label}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
 

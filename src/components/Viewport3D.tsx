@@ -9,6 +9,7 @@ import {
   BooleanOp,
   BuildPlateConfig,
   CameraPreset,
+  FaceSide,
   formatUnit,
   MaterialPreset,
   MeasurePoint,
@@ -53,7 +54,7 @@ interface Viewport3DProps {
   splitConfig: SplitPlaneConfig;
   measureState: MeasureState;
   cameraRequest: { preset: CameraPreset; seq: number } | null;
-  onSelectPart: (id: string | null, additive: boolean) => void;
+  onSelectPart: (id: string | null, additive: boolean, clickedFace?: FaceSide) => void;
   onSelectEdge: (edge: SelectableEdge | null, additive: boolean) => void;
   onDropPrimitive: (kind: PrimitiveKind, worldXZ: [number, number]) => void;
   onTransformCommit: (
@@ -106,6 +107,45 @@ interface HoveredEdgeBadge {
   lengthMm: number;
   isLoop: boolean;
   partName: string;
+}
+
+function worldNormalToFaceSide(n: THREE.Vector3): FaceSide {
+  const ax = Math.abs(n.x);
+  const ay = Math.abs(n.y);
+  const az = Math.abs(n.z);
+  if (ay >= ax && ay >= az) {
+    return n.y >= 0 ? 'top' : 'bottom';
+  }
+  if (ax >= ay && ax >= az) {
+    return n.x >= 0 ? 'right' : 'left';
+  }
+  return n.z >= 0 ? 'front' : 'back';
+}
+
+function getClickedFaceSide(hit: THREE.Intersection, rayDirection?: THREE.Vector3): FaceSide | undefined {
+  const mesh = hit.object as THREE.Mesh;
+  if (!hit.face) return undefined;
+  let worldNormal: THREE.Vector3 | null = null;
+  const posAttr = mesh.geometry?.getAttribute('position');
+  if (posAttr) {
+    _vec3A.fromBufferAttribute(posAttr, hit.face.a).applyMatrix4(mesh.matrixWorld);
+    _vec3B.fromBufferAttribute(posAttr, hit.face.b).applyMatrix4(mesh.matrixWorld);
+    _vec3C.fromBufferAttribute(posAttr, hit.face.c).applyMatrix4(mesh.matrixWorld);
+    const cross = new THREE.Vector3()
+      .subVectors(_vec3B, _vec3A)
+      .cross(new THREE.Vector3().subVectors(_vec3C, _vec3A));
+    if (cross.lengthSq() > 1e-10) {
+      worldNormal = cross.normalize();
+    }
+  }
+  if (!worldNormal) {
+    const nm = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
+    worldNormal = hit.face.normal.clone().applyMatrix3(nm).normalize();
+  }
+  if (rayDirection && worldNormal.dot(rayDirection) > 0) {
+    worldNormal.negate();
+  }
+  return worldNormalToFaceSide(worldNormal);
 }
 
 function disposeGroupResources(group: THREE.Group): void {
@@ -1260,6 +1300,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       | {
           kind: 'body-pending' | 'body';
           clickedId: string;
+          clickedFace?: FaceSide;
           additive: boolean;
           dragPlane: THREE.Plane;
           startHit: THREE.Vector3;
@@ -1658,14 +1699,21 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
             const startHit = new THREE.Vector3();
             raycaster.ray.intersectPlane(dragPlane, startHit);
 
+            const clickedFace = getClickedFaceSide(hit, raycaster.ray.direction);
+
             // Pause orbit immediately so dragging a primitive NEVER accidentally spins the camera!
             controls.enabled = false;
             if (!alreadySelected && !additive) {
-              propsRef.current.onSelectPart(clickedId, false);
+              propsRef.current.onSelectPart(
+                clickedId,
+                false,
+                propsRef.current.transformMode === 'direct' ? clickedFace : undefined
+              );
             }
             activeDrag = {
               kind: 'body-pending',
               clickedId,
+              clickedFace,
               additive,
               dragPlane,
               startHit,
@@ -1958,10 +2006,18 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
           if (propsRef.current.selectedEdges.length > 0) {
             propsRef.current.onSelectEdge(null, false);
           }
-          // User clicked a part without dragging -> select/focus that part cleanly (handle toggle/already-selected)
-          if (finished.additive || propsRef.current.selectedIds.length !== 1 || propsRef.current.selectedIds[0] !== finished.clickedId) {
-            propsRef.current.onSelectPart(finished.clickedId, finished.additive);
-          }
+          // User clicked a face without dragging -> focus part, open Direct Edit & Dimensions, and highlight clicked Anchor Side
+          propsRef.current.onSelectPart(finished.clickedId, finished.additive, finished.clickedFace);
+          return;
+        }
+
+        if (finished.kind === 'face' && !finished.changed) {
+          propsRef.current.onSelectPart(
+            finished.partId,
+            false,
+            worldNormalToFaceSide(finished.worldAxis)
+          );
+          eng?.requestRender();
           return;
         }
 
@@ -2105,14 +2161,15 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         return;
       }
 
-      // Standard Object Selection (e.g. clicking empty space to deselect or in Rotate/Scale mode)
+      // Standard Object Selection (e.g. clicking empty space to deselect or clicking a face while another tool window is open)
       const additive = e.shiftKey || e.ctrlKey || e.metaKey;
       if (hits.length > 0) {
         const hitId = hits[0].object.userData.partId as string;
+        const clickedFace = getClickedFaceSide(hits[0], raycaster.ray.direction);
         if (propsRef.current.selectedEdges.length > 0) {
           propsRef.current.onSelectEdge(null, false);
         }
-        propsRef.current.onSelectPart(hitId, additive);
+        propsRef.current.onSelectPart(hitId, additive, clickedFace);
       } else if (!additive) {
         if (propsRef.current.selectedEdges.length > 0) {
           propsRef.current.onSelectEdge(null, false);
@@ -3397,6 +3454,24 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
               {measureLabelPos.sub}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Quiet Camera & Gizmo Controls Hint (bottom-left corner) */}
+      {!directHud && (
+        <div
+          className="absolute bottom-2.5 left-3 z-10 pointer-events-none rounded-md border px-2.5 py-1 text-[10px] opacity-85"
+          style={{
+            backgroundColor: 'var(--e3d-surface)',
+            borderColor: 'var(--e3d-border)',
+            color: 'var(--e3d-text-muted)',
+          }}
+        >
+          <span>Orbit: Left-Drag Empty or Gizmo</span>
+          <span className="mx-1.5" aria-hidden="true">·</span>
+          <span>Pan: Right-Drag</span>
+          <span className="mx-1.5" aria-hidden="true">·</span>
+          <span>Zoom: Scroll</span>
         </div>
       )}
     </div>

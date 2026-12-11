@@ -161,7 +161,8 @@ export interface ToolbarVisibility {
 
 export type DetailOp = 'fillet' | 'chamfer' | 'smooth' | 'simplify';
 
-export type DimensionAnchor = 'center' | 'bottom' | 'left' | 'right' | 'front' | 'back';
+export type DimensionAnchor = 'center' | 'top' | 'bottom' | 'left' | 'right' | 'front' | 'back';
+export type FaceSide = Exclude<DimensionAnchor, 'center'>;
 
 export interface AppSettings {
   autosaveEnabled: boolean;

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ChevronDown,
   Copy,
   Download,
   FolderOpen,
@@ -50,7 +51,7 @@ interface MenuBarProps {
   onAction: (action: string, payload?: unknown) => void;
 }
 
-type MenuId = 'file' | 'edit' | 'functions' | 'view' | 'customize' | null;
+type MenuId = 'file' | 'edit' | 'functions' | 'view' | 'customize' | 'export' | null;
 
 const PRIMITIVE_ITEMS: Array<{ kind: PrimitiveKind; label: string }> = [
   { kind: 'cube', label: 'Cube' },
@@ -567,19 +568,54 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           Save
         </button>
 
-        <button
-          type="button"
-          onClick={() => onAction('file:export-stl')}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
-          style={{
-            backgroundColor: 'var(--e3d-accent)',
-            color: 'var(--e3d-accent-fg)',
-          }}
-          title="Export STL for 3D Printing (Ctrl+E)"
-        >
-          <Download className="w-3.5 h-3.5" />
-          Export STL
-        </button>
+        {/* Split Export Button (1-click STL + dropdown for 3MF / OBJ / Project) */}
+        <div className="relative flex items-stretch shrink-0">
+          <button
+            type="button"
+            onClick={() => run('file:export-stl')}
+            className="flex items-center gap-1.5 pl-3 pr-2.5 py-1.5 text-xs font-semibold rounded-l-md transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+            style={{
+              backgroundColor: 'var(--e3d-accent)',
+              color: 'var(--e3d-accent-fg)',
+            }}
+            title="Export STL for 3D Printing (Ctrl+E)"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export STL
+          </button>
+          <button
+            type="button"
+            aria-label="More export formats"
+            aria-expanded={openMenu === 'export'}
+            onClick={() => setOpenMenu(openMenu === 'export' ? null : 'export')}
+            className="px-1.5 py-1.5 rounded-r-md border-l transition-opacity hover:opacity-90 cursor-pointer flex items-center justify-center"
+            style={{
+              backgroundColor: 'var(--e3d-accent)',
+              color: 'var(--e3d-accent-fg)',
+              borderColor: 'rgba(255,255,255,0.22)',
+            }}
+            title="Choose Export Format (STL, 3MF, OBJ)"
+          >
+            <ChevronDown className="w-3.5 h-3.5" />
+          </button>
+
+          {openMenu === 'export' && (
+            <div
+              className="absolute right-0 top-full mt-1 w-60 rounded-lg border p-1.5 shadow-xl z-50"
+              style={{
+                backgroundColor: 'var(--e3d-surface)',
+                borderColor: 'var(--e3d-border)',
+              }}
+            >
+              <MenuSectionLabel>Export for 3D Printing</MenuSectionLabel>
+              <MenuItem label="Export as STL (Binary)" shortcut="Ctrl+E" onClick={() => run('file:export-stl')} />
+              <MenuItem label="Export as 3MF (Color + Units)" onClick={() => run('file:export-3mf')} />
+              <MenuItem label="Export as OBJ Mesh" onClick={() => run('file:export-obj')} />
+              <MenuDivider />
+              <MenuItem label="Save Project (.e3d)" shortcut="Ctrl+S" onClick={() => run('file:save')} />
+            </div>
+          )}
+        </div>
 
         {/* Standard Windows Title-Bar Controls: Minimize, Maximize / Restore, Close */}
         <div

@@ -10,6 +10,7 @@ import {
   CustomPrinterProfile,
   DetailOp,
   DimensionAnchor,
+  FaceSide,
   MeasureState,
   PartGroup,
   PrimitiveKind,
@@ -129,6 +130,7 @@ export default function App() {
   // Tools & Workspace Settings
   const [activeTool, setActiveTool] = useState<ActiveTool>('select');
   const [transformMode, setTransformMode] = useState<TransformMode>('direct');
+  const [dimAnchor, setDimAnchor] = useState<DimensionAnchor>('bottom');
   const [activeDetailOp, setActiveDetailOp] = useState<DetailOp>('fillet');
   const [booleanOp, setBooleanOp] = useState<BooleanOp>('subtract');
   const [booleanBaseId, setBooleanBaseId] = useState<string | null>(null);
@@ -410,11 +412,19 @@ export default function App() {
   // Selection, Editing & Part Updates
   // ============================================================================
   const handleSelectPart = useCallback(
-    (id: string | null, additive: boolean) => {
+    (id: string | null, additive: boolean, clickedFace?: FaceSide) => {
       setSelectedEdges([]);
       if (id === null) {
         setSelectedIds([]);
         return;
+      }
+      if (clickedFace) {
+        setDimAnchor(clickedFace);
+        if (!additive) {
+          setActiveTool('select');
+          setTransformMode('direct');
+          setRightOpen(true);
+        }
       }
       // If part belongs to a group and not additive, select whole group cleanly!
       const clicked = parts.find((p) => p.id === id);
@@ -513,6 +523,7 @@ export default function App() {
           else if (anchor === 'front') pos[2] -= dz * 0.5;
           else if (anchor === 'back') pos[2] += dz * 0.5;
           else if (anchor === 'bottom') pos[1] += dy * 0.5;
+          else if (anchor === 'top') pos[1] -= dy * 0.5;
 
           const updated: ScenePart = {
             ...p,
@@ -2066,6 +2077,8 @@ export default function App() {
           measureState={measureState}
           onChangeMeasureState={setMeasureState}
           onUpdatePart={handleUpdatePart}
+          dimAnchor={dimAnchor}
+          onChangeDimAnchor={setDimAnchor}
           onResizePartDimensions={handleResizePartDimensions}
           onRunSplit={runSplit}
           onRunHollow={runHollow}

@@ -1,31 +1,28 @@
-import React, { useState } from 'react';
-import {
-  AlignCenterHorizontal,
-  ArrowDownToLine,
-  Box,
-  Circle,
-  Combine,
-  Cone,
-  Cylinder,
-  FlipHorizontal2,
-  Grid2x2,
-  Magnet,
-  Maximize2,
-  MinusSquare,
-  Move,
-  MousePointer2,
-  Plus,
-  Redo2,
-  RotateCw,
-  Ruler,
-  Scissors,
-  Sparkles,
-  SquaresIntersect,
-  Type,
-  Undo2,
-  Wrench,
-} from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Magnet, Redo2, Undo2 } from 'lucide-react';
 import { HollowCubeIcon } from './HollowCubeIcon';
+import {
+  BuildGrid3DIcon,
+  Combine3DIcon,
+  Cone3DIcon,
+  Cube3DIcon,
+  Cylinder3DIcon,
+  DirectEditIcon,
+  Emboss3DIcon,
+  Fillet3DIcon,
+  Intersect3DIcon,
+  Measure3DIcon,
+  MirrorAlign3DIcon,
+  MoreShapes3DIcon,
+  Move3DIcon,
+  Repair3DIcon,
+  Resize3DIcon,
+  Rotate3DIcon,
+  Settle3DIcon,
+  Sphere3DIcon,
+  Split3DIcon,
+  Subtract3DIcon,
+} from './BuilderIcons';
 import {
   ActiveTool,
   BooleanOp,
@@ -51,10 +48,10 @@ interface QuickToolbarProps {
 }
 
 const EXTRA_PRIMITIVES: Array<{ kind: PrimitiveKind; label: string }> = [
-  { kind: 'torus', label: 'Torus' },
+  { kind: 'torus', label: 'Torus (Ring)' },
   { kind: 'prism', label: 'Hex Prism' },
   { kind: 'pyramid', label: 'Pyramid' },
-  { kind: 'wedge', label: 'Wedge' },
+  { kind: 'wedge', label: 'Wedge / Ramp' },
   { kind: 'tube', label: 'Hollow Tube' },
   { kind: 'capsule', label: 'Capsule' },
   { kind: 'gear', label: 'Spur Gear' },
@@ -71,19 +68,42 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
   canUndo,
   canRedo,
   hasSelection,
-  selectionCount,
   onAction,
 }) => {
   const [morePrimsOpen, setMorePrimsOpen] = useState(false);
+  const [moreMenuPos, setMoreMenuPos] = useState<{ left: number; top: number } | null>(null);
+  const moreBtnRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!morePrimsOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (moreBtnRef.current && !moreBtnRef.current.contains(e.target as Node)) {
+        setMorePrimsOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMorePrimsOpen(false);
+    };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [morePrimsOpen]);
 
   const startPrimitiveDrag = (e: React.DragEvent, kind: PrimitiveKind) => {
     e.dataTransfer.setData('application/x-easy3d-primitive', kind);
     e.dataTransfer.effectAllowed = 'copy';
   };
 
-  const ToolBtn: React.FC<{
+  /**
+   * 3D-Builder-inspired labeled icon tile: large descriptive 22px isometric icon
+   * stacked directly above an always-visible plain-English label.
+   */
+  const ToolTile: React.FC<{
     icon: React.ReactNode;
-    label?: string;
+    label: string;
     title: string;
     active?: boolean;
     disabled?: boolean;
@@ -97,7 +117,7 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
       draggable={Boolean(draggablePrimitive)}
       onDragStart={draggablePrimitive ? (e) => startPrimitiveDrag(e, draggablePrimitive) : undefined}
       onClick={onClick}
-      className="h-8 px-2 flex items-center gap-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+      className="h-12 min-w-[46px] px-1.5 flex flex-col items-center justify-center gap-0.5 rounded-lg transition-all whitespace-nowrap shrink-0 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer select-none"
       style={{
         backgroundColor: active ? 'var(--e3d-accent)' : 'transparent',
         color: active ? 'var(--e3d-accent-fg)' : 'var(--e3d-text)',
@@ -109,13 +129,21 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
         if (!active) e.currentTarget.style.backgroundColor = 'transparent';
       }}
     >
-      {icon}
-      {label && <span className="hidden xl:inline">{label}</span>}
+      <span className="flex items-center justify-center leading-none">{icon}</span>
+      <span
+        className="text-[10px] leading-tight tracking-tight"
+        style={{
+          fontWeight: active ? 700 : 500,
+          color: active ? 'var(--e3d-accent-fg)' : 'var(--e3d-text-muted)',
+        }}
+      >
+        {label}
+      </span>
     </button>
   );
 
   const Sep = () => (
-    <div className="h-5 w-px mx-1 shrink-0" style={{ backgroundColor: 'var(--e3d-border)' }} />
+    <div className="h-9 w-px mx-1.5 shrink-0" style={{ backgroundColor: 'var(--e3d-border)' }} />
   );
 
   const anyVisible = Object.values(visibility).some(Boolean);
@@ -123,142 +151,195 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
 
   return (
     <div
-      className="h-11 px-2.5 flex items-center gap-0.5 border-b overflow-x-auto shrink-0 relative z-20"
+      className="h-[58px] px-2.5 flex items-center gap-0.5 border-b overflow-x-auto shrink-0 relative z-20"
       style={{
         backgroundColor: 'var(--e3d-surface-2)',
         borderColor: 'var(--e3d-border)',
       }}
     >
-      {/* Undo / Redo always accessible */}
-      <ToolBtn
-        icon={<Undo2 className="w-3.5 h-3.5" />}
-        title="Undo (Ctrl+Z)"
-        disabled={!canUndo}
-        onClick={() => onAction('edit:undo')}
-      />
-      <ToolBtn
-        icon={<Redo2 className="w-3.5 h-3.5" />}
-        title="Redo (Ctrl+Y)"
-        disabled={!canRedo}
-        onClick={() => onAction('edit:redo')}
-      />
+      {/* Compact Stacked Undo / Redo */}
+      <div className="flex flex-col gap-0.5 shrink-0">
+        <button
+          type="button"
+          title="Undo (Ctrl+Z)"
+          disabled={!canUndo}
+          onClick={() => onAction('edit:undo')}
+          className="h-[22px] px-2 flex items-center gap-1 rounded text-[10px] font-medium transition-colors whitespace-nowrap disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+          style={{ color: 'var(--e3d-text)' }}
+          onMouseEnter={(e) => {
+            if (canUndo) e.currentTarget.style.backgroundColor = 'var(--e3d-surface-hover)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.backgroundColor = 'transparent';
+          }}
+        >
+          <Undo2 className="w-3 h-3 shrink-0" />
+          <span>Undo</span>
+        </button>
+        <button
+          type="button"
+          title="Redo (Ctrl+Y)"
+          disabled={!canRedo}
+          onClick={() => onAction('edit:redo')}
+          className="h-[22px] px-2 flex items-center gap-1 rounded text-[10px] font-medium transition-colors whitespace-nowrap disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+          style={{ color: 'var(--e3d-text)' }}
+          onMouseEnter={(e) => {
+            if (canRedo) e.currentTarget.style.backgroundColor = 'var(--e3d-surface-hover)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.backgroundColor = 'transparent';
+          }}
+        >
+          <Redo2 className="w-3 h-3 shrink-0" />
+          <span>Redo</span>
+        </button>
+      </div>
 
       {/* Transform, Direct Push/Pull & Snap */}
       {visibility.transform && (
         <>
           <Sep />
-          <ToolBtn
-            icon={<MousePointer2 className="w-3.5 h-3.5" />}
+          <ToolTile
+            icon={<DirectEditIcon />}
             label="Direct"
-            title="Direct Select, Drag on Bed, Face Push/Pull & Corner Volume Resize (Q)"
+            title="Direct Edit — drag parts on bed, pull colored face pads, or resize corners (Q)"
             active={activeTool === 'select' && transformMode === 'direct'}
             onClick={() => onAction('transform:mode', 'direct')}
           />
-          <ToolBtn
-            icon={<Move className="w-3.5 h-3.5" />}
+          <ToolTile
+            icon={<Move3DIcon />}
             label="Move"
-            title="3-Axis Move Gizmo (W)"
+            title="Move along X / Y / Z arrows (W)"
             active={activeTool === 'select' && transformMode === 'translate'}
             onClick={() => onAction('transform:mode', 'translate')}
           />
-          <ToolBtn
-            icon={<RotateCw className="w-3.5 h-3.5" />}
+          <ToolTile
+            icon={<Rotate3DIcon />}
             label="Rotate"
-            title="Rotate Gizmo (E)"
+            title="Rotate part around X / Y / Z rings (E)"
             active={activeTool === 'select' && transformMode === 'rotate'}
             onClick={() => onAction('transform:mode', 'rotate')}
           />
-          <ToolBtn
-            icon={<Maximize2 className="w-3.5 h-3.5" />}
+          <ToolTile
+            icon={<Resize3DIcon />}
             label="Resize"
-            title="Resize & Manual Dimensions (R)"
+            title="Resize & Type Exact Dimensions (R)"
             active={activeTool === 'select' && transformMode === 'scale'}
             onClick={() => onAction('transform:mode', 'scale')}
           />
-          <ToolBtn
-            icon={<Magnet className="w-3.5 h-3.5" />}
-            title={snapEnabled ? 'Grid Snap Enabled' : 'Enable Grid Snap'}
-            active={snapEnabled}
-            onClick={() => onAction('snap:toggle')}
-          />
-          <select
-            aria-label="Grid Snap Increment"
-            value={gridStepMm}
-            onChange={(e) => onAction('snap:step', Number(e.target.value))}
-            className="h-7 px-1.5 text-[11px] font-mono rounded border outline-none cursor-pointer shrink-0"
-            style={{
-              backgroundColor: 'var(--e3d-surface)',
-              borderColor: 'var(--e3d-border)',
-              color: 'var(--e3d-text)',
-            }}
-            title="Grid Snap Step"
-          >
-            {units === 'mm' ? (
-              <>
-                <option value={0.5}>0.5 mm</option>
-                <option value={1}>1 mm</option>
-                <option value={2}>2 mm</option>
-                <option value={5}>5 mm</option>
-                <option value={10}>10 mm</option>
-              </>
-            ) : (
-              <>
-                <option value={1.5875}>1/16 in</option>
-                <option value={3.175}>1/8 in</option>
-                <option value={6.35}>1/4 in</option>
-                <option value={12.7}>1/2 in</option>
-                <option value={25.4}>1 in</option>
-              </>
-            )}
-          </select>
+
+          {/* Compact Stacked Snap Toggle + Increment Selector */}
+          <div className="flex flex-col gap-1 ml-0.5 shrink-0">
+            <button
+              type="button"
+              title={snapEnabled ? 'Grid Snap Enabled (click to disable)' : 'Enable Grid Snap'}
+              onClick={() => onAction('snap:toggle')}
+              className="h-[22px] px-2 flex items-center justify-center gap-1 rounded text-[10px] font-semibold transition-colors whitespace-nowrap cursor-pointer border"
+              style={{
+                backgroundColor: snapEnabled ? 'var(--e3d-accent)' : 'var(--e3d-surface)',
+                borderColor: snapEnabled ? 'var(--e3d-accent)' : 'var(--e3d-border)',
+                color: snapEnabled ? 'var(--e3d-accent-fg)' : 'var(--e3d-text-muted)',
+              }}
+            >
+              <Magnet className="w-3 h-3 shrink-0" />
+              <span>Snap</span>
+            </button>
+            <select
+              aria-label="Grid Snap Increment"
+              value={gridStepMm}
+              onChange={(e) => onAction('snap:step', Number(e.target.value))}
+              className="h-[21px] px-1 text-[10px] font-mono tabular-nums rounded border outline-none cursor-pointer shrink-0"
+              style={{
+                backgroundColor: 'var(--e3d-surface)',
+                borderColor: 'var(--e3d-border)',
+                color: 'var(--e3d-text)',
+              }}
+              title="Grid Snap Step Size"
+            >
+              {units === 'mm' ? (
+                <>
+                  <option value={0.5}>0.5 mm</option>
+                  <option value={1}>1 mm</option>
+                  <option value={2}>2 mm</option>
+                  <option value={5}>5 mm</option>
+                  <option value={10}>10 mm</option>
+                </>
+              ) : (
+                <>
+                  <option value={1.5875}>1/16 in</option>
+                  <option value={3.175}>1/8 in</option>
+                  <option value={6.35}>1/4 in</option>
+                  <option value={12.7}>1/2 in</option>
+                  <option value={25.4}>1 in</option>
+                </>
+              )}
+            </select>
+          </div>
         </>
       )}
 
-      {/* Primitives (Click or Drag & Drop onto Build Plate!) */}
+      {/* Insert Primitives (Click or Drag & Drop onto Build Plate!) */}
       {visibility.primitives && (
         <>
           <Sep />
-          <ToolBtn
-            icon={<Box className="w-3.5 h-3.5" />}
+          <ToolTile
+            icon={<Cube3DIcon />}
+            label="Cube"
             title="Add Cube (click or drag onto build plate)"
             draggablePrimitive="cube"
             onClick={() => onAction('add:primitive', 'cube')}
           />
-          <ToolBtn
-            icon={<Circle className="w-3.5 h-3.5" />}
+          <ToolTile
+            icon={<Sphere3DIcon />}
+            label="Sphere"
             title="Add Sphere (click or drag onto build plate)"
             draggablePrimitive="sphere"
             onClick={() => onAction('add:primitive', 'sphere')}
           />
-          <ToolBtn
-            icon={<Cylinder className="w-3.5 h-3.5" />}
+          <ToolTile
+            icon={<Cylinder3DIcon />}
+            label="Cylinder"
             title="Add Cylinder (click or drag onto build plate)"
             draggablePrimitive="cylinder"
             onClick={() => onAction('add:primitive', 'cylinder')}
           />
-          <ToolBtn
-            icon={<Cone className="w-3.5 h-3.5" />}
+          <ToolTile
+            icon={<Cone3DIcon />}
+            label="Cone"
             title="Add Cone (click or drag onto build plate)"
             draggablePrimitive="cone"
             onClick={() => onAction('add:primitive', 'cone')}
           />
-          <div className="relative">
-            <ToolBtn
-              icon={<Plus className="w-3.5 h-3.5" />}
-              label="Shapes"
-              title="More Primitives (click or drag onto build plate)"
+          <div ref={moreBtnRef} className="relative shrink-0">
+            <ToolTile
+              icon={<MoreShapes3DIcon />}
+              label="More"
+              title="More 3D Shapes — Torus, Prism, Pyramid, Wedge, Tube, Capsule, Gear"
               active={morePrimsOpen}
-              onClick={() => setMorePrimsOpen((v) => !v)}
+              onClick={() => {
+                if (!morePrimsOpen && moreBtnRef.current) {
+                  const r = moreBtnRef.current.getBoundingClientRect();
+                  setMoreMenuPos({ left: r.left, top: r.bottom + 4 });
+                }
+                setMorePrimsOpen((v) => !v);
+              }}
             />
-            {morePrimsOpen && (
+            {morePrimsOpen && moreMenuPos && (
               <div
-                className="fixed mt-1 w-44 rounded-lg border p-1 shadow-xl z-50"
+                className="fixed w-44 rounded-lg border p-1 shadow-xl z-50"
                 style={{
+                  left: `${moreMenuPos.left}px`,
+                  top: `${moreMenuPos.top}px`,
                   backgroundColor: 'var(--e3d-surface)',
                   borderColor: 'var(--e3d-border)',
                 }}
-                onMouseLeave={() => setMorePrimsOpen(false)}
               >
+                <div
+                  className="px-2.5 py-1 text-[10px] font-medium"
+                  style={{ color: 'var(--e3d-text-muted)' }}
+                >
+                  Click or drag to build plate
+                </div>
                 {EXTRA_PRIMITIVES.map((item) => (
                   <button
                     key={item.kind}
@@ -290,22 +371,22 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
       {visibility.booleans && (
         <>
           <Sep />
-          <ToolBtn
-            icon={<MinusSquare className="w-3.5 h-3.5" />}
+          <ToolTile
+            icon={<Subtract3DIcon />}
             label="Subtract"
             title="Subtract / Cut Hole — sink one shape into another to carve peg holes, pockets, or channels"
             active={activeTool === 'boolean' && booleanOp === 'subtract'}
             onClick={() => onAction('boolean:open', 'subtract')}
           />
-          <ToolBtn
-            icon={<Combine className="w-3.5 h-3.5" />}
+          <ToolTile
+            icon={<Combine3DIcon />}
             label="Combine"
-            title="Combine / Fuse — join overlapping shapes into one solid printable part"
+            title="Combine / Merge — fuse overlapping shapes into one solid printable part"
             active={activeTool === 'boolean' && booleanOp === 'union'}
             onClick={() => onAction('boolean:open', 'union')}
           />
-          <ToolBtn
-            icon={<SquaresIntersect className="w-3.5 h-3.5" />}
+          <ToolTile
+            icon={<Intersect3DIcon />}
             label="Intersect"
             title="Intersect — keep only the shared overlapping area of two shapes"
             active={activeTool === 'boolean' && booleanOp === 'intersect'}
@@ -318,33 +399,33 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
       {visibility.modify && (
         <>
           <Sep />
-          <ToolBtn
-            icon={<Scissors className="w-3.5 h-3.5" />}
+          <ToolTile
+            icon={<Split3DIcon />}
             label="Split"
-            title="Split / Cut with Plane"
+            title="Split / Slice model with an adjustable cutting plane"
             active={activeTool === 'split'}
             disabled={!hasSelection && activeTool !== 'split'}
             onClick={() => onAction('tool:set', activeTool === 'split' ? 'select' : 'split')}
           />
-          <ToolBtn
-            icon={<HollowCubeIcon className="w-3.5 h-3.5" />}
+          <ToolTile
+            icon={<HollowCubeIcon className="w-[22px] h-[22px]" />}
             label="Hollow"
-            title="Shell / Hollow & Resin Drain Holes"
+            title="Hollow out part & add optional resin drain holes"
             active={activeTool === 'hollow'}
             disabled={!hasSelection && activeTool !== 'hollow'}
             onClick={() => onAction('tool:set', activeTool === 'hollow' ? 'select' : 'hollow')}
           />
-          <ToolBtn
-            icon={<Type className="w-3.5 h-3.5" />}
+          <ToolTile
+            icon={<Emboss3DIcon />}
             label="Emboss"
-            title="Emboss / Deboss Text or Stamp"
+            title="Emboss, Engrave, or create standalone 3D Text & Stamps"
             active={activeTool === 'emboss'}
             onClick={() => onAction('tool:set', activeTool === 'emboss' ? 'select' : 'emboss')}
           />
-          <ToolBtn
-            icon={<Sparkles className="w-3.5 h-3.5" />}
+          <ToolTile
+            icon={<Fillet3DIcon />}
             label="Fillet"
-            title="Detail Editing: Fillet, Chamfer, Smooth, Simplify"
+            title="Round or Bevel Edges (Fillet, Chamfer, Smooth, Simplify)"
             active={activeTool === 'detail'}
             disabled={!hasSelection && activeTool !== 'detail'}
             onClick={() => onAction('tool:set', activeTool === 'detail' ? 'select' : 'detail')}
@@ -356,23 +437,17 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
       {visibility.arrange && (
         <>
           <Sep />
-          <ToolBtn
-            icon={<ArrowDownToLine className="w-3.5 h-3.5" />}
+          <ToolTile
+            icon={<Settle3DIcon />}
             label="Settle"
             title="Lay Flat on Build Plate (Settle)"
             disabled={!hasSelection}
             onClick={() => onAction('arrange:settle')}
           />
-          <ToolBtn
-            icon={<FlipHorizontal2 className="w-3.5 h-3.5" />}
-            title="Mirror & Align Tools"
-            active={activeTool === 'align'}
-            disabled={!hasSelection && activeTool !== 'align'}
-            onClick={() => onAction('tool:set', activeTool === 'align' ? 'select' : 'align')}
-          />
-          <ToolBtn
-            icon={<AlignCenterHorizontal className="w-3.5 h-3.5" />}
-            title="Align Parts / Grid"
+          <ToolTile
+            icon={<MirrorAlign3DIcon />}
+            label="Mirror"
+            title="Mirror & Align Parts"
             active={activeTool === 'align'}
             disabled={!hasSelection && activeTool !== 'align'}
             onClick={() => onAction('tool:set', activeTool === 'align' ? 'select' : 'align')}
@@ -384,23 +459,24 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
       {visibility.inspect && (
         <>
           <Sep />
-          <ToolBtn
-            icon={<Ruler className="w-3.5 h-3.5" />}
+          <ToolTile
+            icon={<Measure3DIcon />}
             label="Measure"
-            title="Measure Point-to-Point, Edge, or Face Area"
+            title="Measure Point-to-Point Distance, Edge Length, or Face Area"
             active={activeTool === 'measure'}
             onClick={() => onAction('tool:set', activeTool === 'measure' ? 'select' : 'measure')}
           />
-          <ToolBtn
-            icon={<Wrench className="w-3.5 h-3.5" />}
+          <ToolTile
+            icon={<Repair3DIcon />}
             label="Repair"
             title="Mesh Diagnostics & Auto-Repair for 3D Printing"
             active={activeTool === 'repair'}
             disabled={!hasSelection && activeTool !== 'repair'}
             onClick={() => onAction('tool:set', activeTool === 'repair' ? 'select' : 'repair')}
           />
-          <ToolBtn
-            icon={<Grid2x2 className="w-3.5 h-3.5" />}
+          <ToolTile
+            icon={<BuildGrid3DIcon />}
+            label="Grid"
             title="Toggle Build Plate Grid"
             onClick={() => onAction('plate:toggle-grid')}
           />
@@ -409,4 +485,3 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
     </div>
   );
 };
-
