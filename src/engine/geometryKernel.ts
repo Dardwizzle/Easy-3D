@@ -615,6 +615,38 @@ export function splitPartByPlane(part: ScenePart, config: SplitPlaneConfig): Sce
 // Shell / Hollow & Automatic Resin Hollowing with Drain Holes
 // ============================================================================
 
+function stripDegenerateTriangles(input: THREE.BufferGeometry): THREE.BufferGeometry {
+  const geo = input.index ? input.toNonIndexed() : input.clone();
+  const pos = geo.getAttribute('position');
+  if (!pos || pos.count < 3) {
+    return geo;
+  }
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const ab = new THREE.Vector3();
+  const ac = new THREE.Vector3();
+  const cross = new THREE.Vector3();
+  const kept: number[] = [];
+
+  for (let i = 0; i < pos.count; i += 3) {
+    a.fromBufferAttribute(pos, i);
+    b.fromBufferAttribute(pos, i + 1);
+    c.fromBufferAttribute(pos, i + 2);
+    ab.subVectors(b, a);
+    ac.subVectors(c, a);
+    cross.crossVectors(ab, ac);
+    if (cross.lengthSq() > 1e-10) {
+      kept.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+    }
+  }
+
+  geo.dispose();
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(kept, 3));
+  return out;
+}
+
 export function hollowPartForPrinting(
   part: ScenePart,
   options: {
@@ -624,7 +656,28 @@ export function hollowPartForPrinting(
     drainHoleCount: 1 | 2;
   }
 ): ScenePart {
-  const outerGeo = prepareGeometryForCSG(bakePartToWorldGeometry(part));
+  if (part.metadata?.isHollowed) {
+    throw new Error(
+      'This part is already hollowed. Press Undo (Ctrl+Z) first if you want to change the wall thickness.'
+    );
+  }
+
+  const worldRaw = bakePartToWorldGeometry(part);
+  const rawTriCount = worldRaw.index
+    ? worldRaw.index.count / 3
+    : worldRaw.getAttribute('position').count / 3;
+  if (rawTriCount > 30000) {
+    worldRaw.dispose();
+    throw new Error(
+      'This mesh is too dense to hollow safely. Use Simplify Mesh first, then try Hollow again.'
+    );
+  }
+
+  const cleanOuterRaw = stripDegenerateTriangles(worldRaw);
+  worldRaw.dispose();
+  const outerGeo = prepareGeometryForCSG(cleanOuterRaw);
+  cleanOuterRaw.dispose();
+
   outerGeo.computeBoundingBox();
   const box = outerGeo.boundingBox!;
   const size = new THREE.Vector3();
@@ -633,10 +686,17 @@ export function hollowPartForPrinting(
   box.getCenter(center);
 
   const minDim = Math.min(size.x, size.y, size.z);
+  if (minDim < 2.5) {
+    outerGeo.dispose();
+    throw new Error('Part is too thin to hollow safely (minimum dimension must be at least 2.5 mm).');
+  }
   const wall = Math.min(Math.max(options.wallThicknessMm, 0.8), minDim * 0.42);
 
-  // Build welded copy to compute smooth inward vertex normals
-  const welded = mergeVertices(outerGeo.clone(), 1e-3);
+  // Strip normals & UVs BEFORE mergeVertices so UV seams, sharp corners, and sphere poles weld 100% watertightly
+  const posOnly = new THREE.BufferGeometry();
+  posOnly.setAttribute('position', outerGeo.getAttribute('position').clone());
+  const welded = mergeVertices(posOnly, 1e-3);
+  posOnly.dispose();
   welded.computeVertexNormals();
 
   const posAttr = welded.getAttribute('position');
@@ -651,7 +711,14 @@ export function hollowPartForPrinting(
   const n = new THREE.Vector3();
   for (let i = 0; i < posAttr.count; i++) {
     v.fromBufferAttribute(posAttr, i);
-    n.fromBufferAttribute(normAttr, i).normalize();
+    n.fromBufferAttribute(normAttr, i);
+    if (n.lengthSq() > 1e-10) {
+      n.normalize();
+    } else {
+      n.subVectors(v, center);
+      if (n.lengthSq() > 1e-10) n.normalize();
+      else n.set(0, 1, 0);
+    }
 
     // Pure normal offset point
     const byNormal = v.clone().addScaledVector(n, -wall);
@@ -674,22 +741,28 @@ export function hollowPartForPrinting(
   }
   posAttr.needsUpdate = true;
 
-  const innerGeo = prepareGeometryForCSG(welded);
+  const cleanInnerRaw = stripDegenerateTriangles(welded);
   welded.dispose();
+  const innerGeo = prepareGeometryForCSG(cleanInnerRaw);
+  cleanInnerRaw.dispose();
 
-  const outerBrush = new Brush(outerGeo);
-  outerBrush.updateMatrixWorld(true);
-  const innerBrush = new Brush(innerGeo);
-  innerBrush.updateMatrixWorld(true);
+  let finalGeo: THREE.BufferGeometry;
 
-  let shellBrush = csgEvaluator.evaluate(outerBrush, innerBrush, SUBTRACTION);
-  outerGeo.dispose();
-  innerGeo.dispose();
-
-  // Optional resin printing drain holes bored cleanly through the bottom face
-  if (options.addDrainHoles) {
-    const holeRadius = Math.max(1.0, options.drainHoleDiameterMm / 2);
-    const holeHeight = Math.max(wall * 4, 8);
+  if (!options.addDrainHoles) {
+    // Closed hollow shell: inner cavity is strictly inside outer shell — flip inner winding and merge directly (<5ms, zero CSG risk)
+    flipGeometryWinding(innerGeo);
+    const merged = mergeGeometries([outerGeo, innerGeo], false);
+    outerGeo.dispose();
+    innerGeo.dispose();
+    if (!merged) {
+      throw new Error('Could not build hollow shell geometry.');
+    }
+    finalGeo = prepareGeometryForCSG(merged);
+    merged.dispose();
+  } else {
+    // With resin drain holes: use algebraic identity outer \ (inner U holes) — single clean outer subtraction!
+    const holeRadius = Math.max(1.0, Math.min(options.drainHoleDiameterMm / 2, minDim * 0.28));
+    const holeHeight = Math.max(wall * 4, minDim * 0.35, 8);
     const holeOffsets: Array<[number, number]> =
       options.drainHoleCount === 2
         ? [
@@ -698,23 +771,32 @@ export function hollowPartForPrinting(
           ]
         : [[0, 0]];
 
+    let cavityBrush = new Brush(innerGeo);
+    cavityBrush.updateMatrixWorld(true);
+
     for (const [ox, oz] of holeOffsets) {
       const holeGeo = prepareGeometryForCSG(
-        new THREE.CylinderGeometry(holeRadius, holeRadius, holeHeight, 24)
+        new THREE.CylinderGeometry(holeRadius, holeRadius, holeHeight, 20)
       );
-      holeGeo.translate(center.x + ox, box.min.y + wall * 0.6, center.z + oz);
+      holeGeo.translate(center.x + ox, box.min.y + holeHeight * 0.32, center.z + oz);
       const holeBrush = new Brush(holeGeo);
       holeBrush.updateMatrixWorld(true);
 
-      const nextShell = csgEvaluator.evaluate(shellBrush, holeBrush, SUBTRACTION);
-      shellBrush.geometry.dispose();
+      const nextCavity = csgEvaluator.evaluate(cavityBrush, holeBrush, ADDITION);
+      cavityBrush.geometry.dispose();
       holeGeo.dispose();
-      shellBrush = nextShell;
+      cavityBrush = nextCavity;
     }
-  }
 
-  const finalGeo = prepareGeometryForCSG(shellBrush.geometry);
-  shellBrush.geometry.dispose();
+    const outerBrush = new Brush(outerGeo);
+    outerBrush.updateMatrixWorld(true);
+    const shellBrush = csgEvaluator.evaluate(outerBrush, cavityBrush, SUBTRACTION);
+    outerGeo.dispose();
+    cavityBrush.geometry.dispose();
+
+    finalGeo = prepareGeometryForCSG(shellBrush.geometry);
+    shellBrush.geometry.dispose();
+  }
 
   const { geometryData, position } = recenterWorldGeometry(finalGeo);
   finalGeo.dispose();

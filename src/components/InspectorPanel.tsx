@@ -1131,7 +1131,29 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               <>
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--e3d-text-muted)' }}>
                   Carves an internal cavity inside <strong style={{ color: 'var(--e3d-text)' }}>{primaryPart.name}</strong> to save resin and prevent suction-cup print failures.
+                  {' '}
+                  <button
+                    type="button"
+                    onClick={() => onAction('boolean:open', 'subtract')}
+                    className="underline font-medium cursor-pointer"
+                    style={{ color: 'var(--e3d-accent)' }}
+                  >
+                    Want to carve one part out of another? Use Subtract.
+                  </button>
                 </p>
+
+                {primaryPart.metadata?.isHollowed && (
+                  <div
+                    className="p-2.5 rounded-lg border text-[11px] leading-relaxed"
+                    style={{
+                      backgroundColor: 'var(--e3d-surface-2)',
+                      borderColor: 'var(--e3d-accent)',
+                      color: 'var(--e3d-text)',
+                    }}
+                  >
+                    This part is already hollowed ({primaryPart.metadata.wallThicknessMm?.toFixed(1) ?? '2.0'} mm walls). Press <strong>Undo (Ctrl+Z)</strong> first if you want to re-hollow with a different thickness.
+                  </div>
+                )}
 
                 <div className="space-y-1">
                   <div className="flex justify-between text-xs">
@@ -1211,6 +1233,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
                 <button
                   type="button"
+                  disabled={Boolean(primaryPart.metadata?.isHollowed)}
                   onClick={() =>
                     onRunHollow({
                       wallThicknessMm: hollowWall,
@@ -1219,7 +1242,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       drainHoleCount: drainCount,
                     })
                   }
-                  className="w-full py-2 px-3 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full py-2 px-3 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                   style={{
                     backgroundColor: 'var(--e3d-accent)',
                     color: 'var(--e3d-accent-fg)',
