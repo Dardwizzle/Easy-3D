@@ -178,7 +178,8 @@ export default function App() {
   const [rightOpen, setRightOpen] = useState(true);
   const [isWindowMinimized, setIsWindowMinimized] = useState(false);
   const [isWindowMaximized, setIsWindowMaximized] = useState(true);
-  const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
+  const [pendingProjectAction, setPendingProjectAction] = useState<'new' | 'open' | 'close' | null>(null);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [resizingSide, setResizingSide] = useState<'left' | 'right' | null>(null);
   const [theme, setTheme] = useState<ThemeConfig>(() => loadThemeConfig());
   const [toolbarVisibility, setToolbarVisibility] = useState<ToolbarVisibility>(() => loadToolbarConfig());
@@ -369,11 +370,23 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [parts, groups, projectName, buildPlate, units, buildSnapshot, appSettings.autosaveEnabled, appSettings.autosaveDelaySec]);
 
+  // Warn before accidentally closing or refreshing the browser tab when unsaved changes exist
+  useEffect(() => {
+    if (!hasUnsavedChanges || parts.length === 0) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [hasUnsavedChanges, parts.length]);
+
   // ============================================================================
   // History Helpers (Undo / Redo)
   // ============================================================================
   const pushHistory = useCallback(() => {
     hasModifiedRef.current = true;
+    setHasUnsavedChanges(true);
     const limit = Math.max(10, appSettings.undoLimit);
     setPast((prev) => [
       ...prev.slice(-(limit - 1)),
@@ -400,6 +413,7 @@ export default function App() {
     setGroups(previous.groups);
     setSelectedIds(previous.selectedIds);
     hasModifiedRef.current = true;
+    setHasUnsavedChanges(true);
   }, [past, parts, groups, selectedIds]);
 
   const handleRedo = useCallback(() => {
@@ -411,6 +425,7 @@ export default function App() {
     setGroups(next.groups);
     setSelectedIds(next.selectedIds);
     hasModifiedRef.current = true;
+    setHasUnsavedChanges(true);
   }, [future, parts, groups, selectedIds]);
 
   // ============================================================================
@@ -499,7 +514,10 @@ export default function App() {
   const handleUpdatePart = useCallback(
     (id: string, patch: Partial<ScenePart>, recordHistory = true) => {
       if (recordHistory) pushHistory();
-      else hasModifiedRef.current = true;
+      else {
+        hasModifiedRef.current = true;
+        setHasUnsavedChanges(true);
+      }
       setParts((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
     },
     [pushHistory]
@@ -566,6 +584,9 @@ export default function App() {
           }
           setSelectedIds(snap.parts[0] ? [snap.parts[0].id] : []);
           setCameraRequest((prev) => ({ preset: 'fit', seq: (prev?.seq ?? 0) + 1 }));
+          hasModifiedRef.current = false;
+          setHasUnsavedChanges(false);
+          setLastSavedText('Loaded project');
           notify(`Opened project "${snap.projectName}" (${snap.parts.length} parts).`);
         } else {
           pushHistory();
@@ -832,29 +853,42 @@ export default function App() {
       switch (action) {
         // FILE
         case 'file:new':
-          pushHistory();
-          setProjectName('Untitled Model');
-          setParts([]);
-          setGroups([]);
-          setSelectedIds([]);
-          setActiveTool('select');
-          notify('Started a new empty project.');
+          if (hasUnsavedChanges && parts.length > 0) {
+            setPendingProjectAction('new');
+          } else {
+            hasModifiedRef.current = false;
+            setHasUnsavedChanges(false);
+            setProjectName('Untitled Model');
+            setParts([]);
+            setGroups([]);
+            setSelectedIds([]);
+            setActiveTool('select');
+            setLastSavedText('Autosave ready');
+            notify('Started a new empty project.');
+          }
           break;
         case 'file:close':
-          if (parts.length > 0) {
-            setCloseConfirmOpen(true);
+          if (parts.length > 0 && hasUnsavedChanges) {
+            setPendingProjectAction('close');
           } else {
+            hasModifiedRef.current = false;
+            setHasUnsavedChanges(false);
             setProjectName('Untitled Model');
             setParts([]);
             setGroups([]);
             setSelectedIds([]);
             setActiveTool('select');
             clearAutosaveSnapshot();
+            setLastSavedText('Autosave ready');
             notify('Closed current project.');
           }
           break;
         case 'file:open':
-          openProjectInputRef.current?.click();
+          if (hasUnsavedChanges && parts.length > 0) {
+            setPendingProjectAction('open');
+          } else {
+            openProjectInputRef.current?.click();
+          }
           break;
         case 'file:import':
           fileInputRef.current?.click();
@@ -863,6 +897,7 @@ export default function App() {
           const snap = buildSnapshot();
           exportProjectFile(snap);
           saveAutosaveSnapshot(snap);
+          setHasUnsavedChanges(false);
           setLastSavedText('Saved project');
           notify(`Saved "${projectName}.e3d".`);
           break;
@@ -1206,6 +1241,7 @@ export default function App() {
       selectedIds,
       clipboard,
       projectName,
+      hasUnsavedChanges,
       activeTool,
       booleanOp,
       booleanBaseId,
@@ -1577,23 +1613,48 @@ export default function App() {
 
   const hasGroupedSelection = parts.some((p) => selectedIds.includes(p.id) && p.groupId !== null);
 
-  const performProjectClose = useCallback(
+  const executePendingProjectAction = useCallback(
     (saveFirst: boolean) => {
+      const action = pendingProjectAction;
+      if (!action) return;
+
       if (saveFirst) {
         const snap = buildSnapshot();
         exportProjectFile(snap);
+        saveAutosaveSnapshot(snap);
       }
-      pushHistory();
+
+      setPendingProjectAction(null);
+
+      if (action === 'open') {
+        if (saveFirst) {
+          setHasUnsavedChanges(false);
+          setLastSavedText('Saved project');
+          notify(`Saved "${projectName}.e3d". Choose a project to open.`);
+        }
+        // Trigger file chooser cleanly on next tick after modal closes
+        window.setTimeout(() => openProjectInputRef.current?.click(), 0);
+        return;
+      }
+
+      hasModifiedRef.current = false;
+      setHasUnsavedChanges(false);
       setProjectName('Untitled Model');
       setParts([]);
       setGroups([]);
       setSelectedIds([]);
       setActiveTool('select');
-      clearAutosaveSnapshot();
-      setCloseConfirmOpen(false);
-      notify(saveFirst ? `Saved "${projectName}.e3d" and closed project.` : 'Closed project.');
+      setLastSavedText('Autosave ready');
+
+      if (action === 'close') {
+        clearAutosaveSnapshot();
+        notify(saveFirst ? `Saved "${projectName}.e3d" and closed project.` : 'Closed project.');
+      } else {
+        clearAutosaveSnapshot();
+        notify(saveFirst ? `Saved "${projectName}.e3d" and started a new project.` : 'Started a new empty project.');
+      }
     },
-    [buildSnapshot, pushHistory, projectName, notify]
+    [pendingProjectAction, buildSnapshot, projectName, notify]
   );
 
   // Minimized Windows Taskbar State
@@ -1700,8 +1761,10 @@ export default function App() {
       {/* Top Classic Windows Menu Bar + Window Controls */}
       <MenuBar
         projectName={projectName}
+        hasUnsavedChanges={hasUnsavedChanges}
         onRenameProject={(n) => {
           hasModifiedRef.current = true;
+          setHasUnsavedChanges(true);
           setProjectName(n);
         }}
         units={units}
@@ -1791,6 +1854,8 @@ export default function App() {
                 }
                 setSelectedIds([]);
                 setRecoverySnapshot(null);
+                hasModifiedRef.current = true;
+                setHasUnsavedChanges(true);
                 notify(`Restored "${recoverySnapshot.projectName}".`);
               }}
               className="px-2.5 py-1 rounded font-semibold cursor-pointer"
@@ -2166,15 +2231,15 @@ export default function App() {
         onChangeToolbar={setToolbarVisibility}
       />
 
-      {/* Close Project Confirmation Dialog (no window.confirm!) */}
-      {closeConfirmOpen && (
+      {/* Unsaved Changes Protection Dialog for New / Open / Close (no window.confirm!) */}
+      {pendingProjectAction && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
           style={{ backgroundColor: 'rgba(0,0,0,0.58)' }}
-          onClick={() => setCloseConfirmOpen(false)}
+          onClick={() => setPendingProjectAction(null)}
         >
           <div
-            className="w-full max-w-sm rounded-xl border p-4 shadow-2xl space-y-3"
+            className="w-full max-w-md rounded-xl border p-4 shadow-2xl space-y-3"
             style={{
               backgroundColor: 'var(--e3d-surface)',
               borderColor: 'var(--e3d-border)',
@@ -2182,23 +2247,39 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Close Project?</h2>
+              <h2 className="text-sm font-semibold">
+                {pendingProjectAction === 'new'
+                  ? 'Save Before Starting a New Project?'
+                  : pendingProjectAction === 'open'
+                  ? 'Save Before Opening Another Project?'
+                  : 'Save Changes Before Closing?'}
+              </h2>
               <button
                 type="button"
-                onClick={() => setCloseConfirmOpen(false)}
+                onClick={() => setPendingProjectAction(null)}
                 className="p-1 rounded cursor-pointer"
                 style={{ color: 'var(--e3d-text-muted)' }}
+                title="Cancel"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <p className="text-xs leading-relaxed" style={{ color: 'var(--e3d-text-muted)' }}>
-              Do you want to save changes to <strong style={{ color: 'var(--e3d-text)' }}>{projectName}</strong> ({parts.length} part{parts.length === 1 ? '' : 's'}) before closing?
+              You have unsaved changes in{' '}
+              <strong style={{ color: 'var(--e3d-text)' }}>{projectName}</strong> ({parts.length}{' '}
+              part{parts.length === 1 ? '' : 's'}). Would you like to save a{' '}
+              <code className="font-mono">.e3d</code> copy to your computer before{' '}
+              {pendingProjectAction === 'new'
+                ? 'starting a new empty project'
+                : pendingProjectAction === 'open'
+                ? 'opening another project'
+                : 'closing'}
+              ?
             </p>
             <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => setCloseConfirmOpen(false)}
+                onClick={() => setPendingProjectAction(null)}
                 className="px-3 py-1.5 text-xs rounded-md border cursor-pointer"
                 style={{ borderColor: 'var(--e3d-border)', color: 'var(--e3d-text-muted)' }}
               >
@@ -2206,7 +2287,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => performProjectClose(false)}
+                onClick={() => executePendingProjectAction(false)}
                 className="px-3 py-1.5 text-xs rounded-md border cursor-pointer"
                 style={{
                   backgroundColor: 'var(--e3d-surface-2)',
@@ -2218,11 +2299,15 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => performProjectClose(true)}
+                onClick={() => executePendingProjectAction(true)}
                 className="px-3.5 py-1.5 text-xs font-semibold rounded-md cursor-pointer"
                 style={{ backgroundColor: 'var(--e3d-accent)', color: 'var(--e3d-accent-fg)' }}
               >
-                Save & Close
+                {pendingProjectAction === 'new'
+                  ? 'Save & Start New'
+                  : pendingProjectAction === 'open'
+                  ? 'Save & Open...'
+                  : 'Save & Close'}
               </button>
             </div>
           </div>
@@ -2253,8 +2338,12 @@ export default function App() {
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   const finalName = saveAsName.trim() || 'Easy3D_Project';
+                  const snap = buildSnapshot(finalName);
                   setProjectName(finalName);
-                  exportProjectFile(buildSnapshot(finalName), finalName);
+                  exportProjectFile(snap, finalName);
+                  saveAutosaveSnapshot(snap);
+                  setHasUnsavedChanges(false);
+                  setLastSavedText('Saved project');
                   setSaveAsModalOpen(false);
                   notify(`Saved "${finalName}.e3d".`);
                 }
@@ -2280,8 +2369,12 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   const finalName = saveAsName.trim() || 'Easy3D_Project';
+                  const snap = buildSnapshot(finalName);
                   setProjectName(finalName);
-                  exportProjectFile(buildSnapshot(finalName), finalName);
+                  exportProjectFile(snap, finalName);
+                  saveAutosaveSnapshot(snap);
+                  setHasUnsavedChanges(false);
+                  setLastSavedText('Saved project');
                   setSaveAsModalOpen(false);
                   notify(`Saved "${finalName}.e3d".`);
                 }}

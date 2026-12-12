@@ -29,6 +29,7 @@ import {
 
 interface MenuBarProps {
   projectName: string;
+  hasUnsavedChanges?: boolean;
   onRenameProject: (name: string) => void;
   units: Units;
   onChangeUnits: (u: Units) => void;
@@ -71,6 +72,7 @@ const PRIMITIVE_ITEMS: Array<{ kind: PrimitiveKind; label: string }> = [
 
 export const MenuBar: React.FC<MenuBarProps> = ({
   projectName,
+  hasUnsavedChanges = false,
   onRenameProject,
   units,
   onChangeUnits,
@@ -499,11 +501,24 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           <button
             type="button"
             onClick={() => setEditingTitle(true)}
-            className="text-xs font-medium truncate max-w-[200px] px-2 py-1 rounded hover:opacity-80 cursor-pointer"
+            className="text-xs font-medium truncate max-w-[220px] px-2 py-1 rounded hover:opacity-80 cursor-pointer flex items-center gap-1"
             style={{ color: 'var(--e3d-text)' }}
-            title="Click to rename project"
+            title={
+              hasUnsavedChanges
+                ? 'Unsaved changes — click to rename or press Ctrl+S to save'
+                : 'Click to rename project'
+            }
           >
-            {projectName}
+            <span className="truncate">{projectName}</span>
+            {hasUnsavedChanges && (
+              <span
+                className="font-bold shrink-0"
+                style={{ color: 'var(--e3d-accent)' }}
+                aria-label="Unsaved changes"
+              >
+                *
+              </span>
+            )}
           </button>
         )}
         <span className="text-[11px] whitespace-nowrap" style={{ color: 'var(--e3d-text-muted)' }}>
