@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  BookOpen,
   Check,
   Copy,
   Eye,
@@ -31,7 +32,9 @@ import {
   Units,
 } from '../types/model';
 import type { McpBridgeStatusResponse } from '../types/mcp';
+import type { HelpGuideId } from '../data/helpGuides';
 import { DEFAULT_APP_SETTINGS, DEFAULT_LIGHT_THEME, DEFAULT_THEME } from '../engine/storage';
+import { downloadSupportDoc } from '../engine/fileIO';
 
 export type SettingsTab = 'general' | 'printer' | 'viewport' | 'appearance' | 'shortcuts' | 'mcp';
 
@@ -60,6 +63,7 @@ interface SettingsModalProps {
   onChangeTheme: (t: ThemeConfig) => void;
   onOpenThemeEditor: () => void;
   onOpenToolbarCustomizer: () => void;
+  onOpenHelpGuide?: (guide: HelpGuideId) => void;
 }
 
 const SHORTCUT_LIST: Array<{ keys: string; desc: string }> = [
@@ -108,6 +112,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChangeTheme,
   onOpenThemeEditor,
   onOpenToolbarCustomizer,
+  onOpenHelpGuide,
 }) => {
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [newPrinterName, setNewPrinterName] = useState('');
@@ -1092,10 +1097,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <a
-                        href="/docs/Easy3D_MCP_Setup_Guide.docx"
-                        download="Easy3D_MCP_Setup_Guide.docx"
-                        className="px-2.5 py-1.5 rounded-md border text-xs font-medium flex items-center gap-1.5 cursor-pointer no-underline"
+                      {onOpenHelpGuide && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenHelpGuide('mcp-guide')}
+                          className="px-2.5 py-1.5 rounded-md border text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                          style={{
+                            backgroundColor: 'var(--e3d-surface-2)',
+                            borderColor: 'var(--e3d-border)',
+                            color: 'var(--e3d-text)',
+                          }}
+                          title="Read the searchable MCP Agent Setup Guide inside Easy 3D"
+                        >
+                          <BookOpen className="w-3.5 h-3.5" style={{ color: 'var(--e3d-accent)' }} />
+                          Read Guide
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          downloadSupportDoc('Easy3D_MCP_Setup_Guide.docx').catch((err) => {
+                            setMcpError(err instanceof Error ? err.message : 'Failed to download setup guide.');
+                          });
+                        }}
+                        className="px-2.5 py-1.5 rounded-md border text-xs font-medium flex items-center gap-1.5 cursor-pointer"
                         style={{
                           backgroundColor: 'var(--e3d-surface-2)',
                           borderColor: 'var(--e3d-border)',
@@ -1104,8 +1129,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         title="Download the Easy 3D MCP Technical User Guide (.docx)"
                       >
                         <FileDown className="w-3.5 h-3.5" />
-                        Setup Guide (.docx)
-                      </a>
+                        .docx
+                      </button>
                       <button
                         type="button"
                         onClick={fetchMcpStatus}

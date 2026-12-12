@@ -811,6 +811,36 @@ async function startServer() {
   });
 
   // --------------------------------------------------------------------------
+  // Support Guides & Documentation Downloads (/docs/*)
+  // --------------------------------------------------------------------------
+  app.get('/docs/:filename', (req, res, next) => {
+    const safeName = path.basename(req.params.filename || '');
+    if (!safeName || !/\.(md|docx|txt|pdf)$/i.test(safeName)) {
+      next();
+      return;
+    }
+    const candidates = [
+      path.resolve(__dirname, 'public', 'docs', safeName),
+      path.resolve(__dirname, 'dist', 'docs', safeName),
+    ];
+    const found = candidates.find((p) => fs.existsSync(p) && fs.statSync(p).isFile());
+    if (!found) {
+      res.status(404).json({ error: 'Support guide not found.' });
+      return;
+    }
+    if (safeName.endsWith('.docx')) {
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      );
+    } else if (safeName.endsWith('.md')) {
+      res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    }
+    res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+    res.sendFile(found);
+  });
+
+  // --------------------------------------------------------------------------
   // Vite Middleware (Dev) or Static Dist (Production)
   // --------------------------------------------------------------------------
   if (!IS_PROD) {

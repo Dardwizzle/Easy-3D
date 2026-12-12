@@ -24,6 +24,26 @@ function triggerDownload(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/**
+ * Downloads a static support guide from /docs/<filename> using same-origin fetch + Blob URL.
+ * This prevents preview proxy frames from intercepting direct <a href> downloads with HTML cookie pages.
+ */
+export async function downloadSupportDoc(filename: string): Promise<void> {
+  const res = await fetch(`/docs/${encodeURIComponent(filename)}`, {
+    credentials: 'same-origin',
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    throw new Error(`Could not download ${filename} (HTTP ${res.status}).`);
+  }
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  if (contentType.includes('text/html')) {
+    throw new Error('Browser blocked the direct file download; try downloading from a standalone tab or GitHub.');
+  }
+  const blob = await res.blob();
+  triggerDownload(blob, filename);
+}
+
 function sanitizeFilename(name: string, ext: string): string {
   const base = (name || 'Easy3D_Model').replace(/[^a-zA-Z0-9_\-. ]+/g, '').trim() || 'Easy3D_Model';
   return base.toLowerCase().endsWith(ext) ? base : `${base}${ext}`;

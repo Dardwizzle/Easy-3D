@@ -44,6 +44,7 @@ import {
   splitPartByPlane,
 } from './engine/geometryKernel';
 import {
+  downloadSupportDoc,
   exportPartsTo3MF,
   exportPartsToOBJ,
   exportPartsToSTL,
@@ -73,6 +74,8 @@ import { InspectorPanel } from './components/InspectorPanel';
 import { Viewport3D } from './components/Viewport3D';
 import { ThemeAndCustomizeModal } from './components/ThemeAndCustomizeModal';
 import { SettingsModal, SettingsTab } from './components/SettingsModal';
+import { HelpGuideModal } from './components/HelpGuideModal';
+import type { HelpGuideId } from './data/helpGuides';
 import { StampShapeKind } from './engine/vectorFont';
 import { buildMcpSceneSummary, executeMcpCommand } from './engine/mcpBridgeClient';
 import type {
@@ -182,6 +185,8 @@ export default function App() {
   const [customizeModal, setCustomizeModal] = useState<'theme' | 'toolbars' | null>(null);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>('general');
+  const [helpModalOpen, setHelpModalOpen] = useState(false);
+  const [helpInitialGuide, setHelpInitialGuide] = useState<HelpGuideId>('user-guide');
 
   // Autosave, Crash Recovery, Save As Prompt, & Toast Notifications
   const [recoverySnapshot, setRecoverySnapshot] = useState<ProjectSnapshot | null>(null);
@@ -1175,6 +1180,24 @@ export default function App() {
           setSettingsInitialTab((payload as SettingsTab) || 'general');
           setSettingsModalOpen(true);
           break;
+        case 'help:open-guide':
+          setHelpInitialGuide(payload === 'mcp-guide' ? 'mcp-guide' : 'user-guide');
+          setHelpModalOpen(true);
+          break;
+        case 'help:download-guide':
+          if (typeof payload === 'string' && payload.trim()) {
+            downloadSupportDoc(payload)
+              .then(() => notify(`Downloaded ${payload}.`))
+              .catch((err) =>
+                notify(err instanceof Error ? err.message : 'Download failed.', 'error')
+              );
+          }
+          break;
+        case 'ui:notify':
+          if (typeof payload === 'string' && payload.trim()) {
+            notify(payload);
+          }
+          break;
       }
     },
     [
@@ -2118,6 +2141,19 @@ export default function App() {
         onChangeTheme={setTheme}
         onOpenThemeEditor={() => setCustomizeModal('theme')}
         onOpenToolbarCustomizer={() => setCustomizeModal('toolbars')}
+        onOpenHelpGuide={(guide) => {
+          setSettingsModalOpen(false);
+          setHelpInitialGuide(guide);
+          setHelpModalOpen(true);
+        }}
+      />
+
+      {/* Searchable In-App Help & Support Guides Window */}
+      <HelpGuideModal
+        open={helpModalOpen}
+        initialGuide={helpInitialGuide}
+        onClose={() => setHelpModalOpen(false)}
+        onNotify={notify}
       />
 
       {/* Theme Editor & Toolbar Customization Modal */}

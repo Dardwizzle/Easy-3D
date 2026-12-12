@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  BookOpen,
   ChevronDown,
   Copy,
   Download,
+  FileText,
   FolderOpen,
   Minus,
   Moon,
@@ -51,7 +53,7 @@ interface MenuBarProps {
   onAction: (action: string, payload?: unknown) => void;
 }
 
-type MenuId = 'file' | 'edit' | 'functions' | 'view' | 'customize' | 'export' | null;
+type MenuId = 'file' | 'edit' | 'functions' | 'view' | 'customize' | 'help' | 'export' | null;
 
 const PRIMITIVE_ITEMS: Array<{ kind: PrimitiveKind; label: string }> = [
   { kind: 'cube', label: 'Cube' },
@@ -173,12 +175,13 @@ export const MenuBar: React.FC<MenuBarProps> = ({
     </div>
   );
 
-  const topMenus: Array<{ id: Exclude<MenuId, null>; label: string }> = [
+  const topMenus: Array<{ id: Exclude<MenuId, null | 'export'>; label: string }> = [
     { id: 'file', label: 'File' },
     { id: 'edit', label: 'Edit' },
     { id: 'functions', label: '3D Functions' },
     { id: 'view', label: 'View' },
     { id: 'customize', label: 'Customize' },
+    { id: 'help', label: 'Help' },
   ];
 
   return (
@@ -413,6 +416,49 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                     />
                     <MenuItem label="Units: Millimeters (mm)" checked={units === 'mm'} onClick={() => { setOpenMenu(null); onChangeUnits('mm'); }} />
                     <MenuItem label="Units: Inches (in)" checked={units === 'in'} onClick={() => { setOpenMenu(null); onChangeUnits('in'); }} />
+                  </div>
+                )}
+
+                {/* HELP MENU */}
+                {isOpen && m.id === 'help' && (
+                  <div
+                    className="absolute left-0 top-full mt-1 w-64 rounded-lg border p-1.5 shadow-xl z-50"
+                    style={{
+                      backgroundColor: 'var(--e3d-surface)',
+                      borderColor: 'var(--e3d-border)',
+                    }}
+                  >
+                    <MenuSectionLabel>Support Guides</MenuSectionLabel>
+                    <button
+                      type="button"
+                      onClick={() => run('help:open-guide', 'user-guide')}
+                      className="w-full flex items-center justify-between gap-4 px-3 py-1.5 text-left text-xs rounded transition-colors cursor-pointer"
+                      style={{ color: 'var(--e3d-text)' }}
+                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--e3d-surface-hover)')}
+                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                    >
+                      <span className="flex items-center gap-2 whitespace-nowrap">
+                        <BookOpen className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--e3d-accent)' }} />
+                        Easy 3D User Guide
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => run('help:open-guide', 'mcp-guide')}
+                      className="w-full flex items-center justify-between gap-4 px-3 py-1.5 text-left text-xs rounded transition-colors cursor-pointer"
+                      style={{ color: 'var(--e3d-text)' }}
+                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--e3d-surface-hover)')}
+                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                    >
+                      <span className="flex items-center gap-2 whitespace-nowrap">
+                        <FileText className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--e3d-accent)' }} />
+                        MCP Agent Setup Guide
+                      </span>
+                    </button>
+                    <MenuDivider />
+                    <MenuSectionLabel>Quick Access</MenuSectionLabel>
+                    <MenuItem label="Keyboard Shortcuts..." onClick={() => run('ui:open-settings', 'shortcuts')} />
+                    <MenuItem label="MCP Agent Bridge Setup..." onClick={() => run('ui:open-settings', 'mcp')} />
                   </div>
                 )}
               </div>
