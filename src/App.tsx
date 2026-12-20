@@ -54,12 +54,13 @@ import {
   importModelFile,
 } from './engine/fileIO';
 import {
-  clearAutosaveSnapshot,
   DEFAULT_APP_SETTINGS,
   DEFAULT_LIGHT_THEME,
   DEFAULT_THEME,
   loadAppSettings,
   loadAutosaveSnapshot,
+  loadRecentProjects,
+  rememberRecentProject,
   loadCustomPrinters,
   loadThemeConfig,
   loadToolbarConfig,
@@ -180,7 +181,10 @@ export default function App() {
   const [rightOpen, setRightOpen] = useState(true);
   const [isWindowMinimized, setIsWindowMinimized] = useState(false);
   const [isWindowMaximized, setIsWindowMaximized] = useState(true);
-  const [pendingProjectAction, setPendingProjectAction] = useState<'new' | 'open' | 'close' | null>(null);
+  const [pendingProjectAction, setPendingProjectAction] = useState<'new' | 'open' | 'close' | 'recent' | null>(null);
+  const [recentProjects, setRecentProjects] = useState<ProjectSnapshot[]>([]);
+  const [latestAutosave, setLatestAutosave] = useState<ProjectSnapshot | null>(null);
+  const pendingStoredProject = useRef<{ snapshot: ProjectSnapshot; autosave: boolean } | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [previousExitWasClean] = useState(() => {
     try {
@@ -346,12 +350,10 @@ export default function App() {
     } catch {
       // Storage may be unavailable. Preserve recovery in that case.
     }
-    if (previousExitWasClean) {
-      void clearAutosaveSnapshot();
-      return;
-    }
+    loadRecentProjects().then(projects => { if (active) setRecentProjects(projects); }).catch(() => {});
     loadAutosaveSnapshot().then((snap) => {
-      if (active && snap && Array.isArray(snap.parts) && snap.parts.length > 0) {
+      if (active) setLatestAutosave(snap);
+      if (active && !previousExitWasClean && snap && Array.isArray(snap.parts) && snap.parts.length > 0) {
         setRecoverySnapshot(snap);
       }
     });
@@ -380,7 +382,12 @@ export default function App() {
     const delayMs = Math.max(1500, appSettings.autosaveDelaySec * 1000);
     const timer = window.setTimeout(() => {
       const snap = buildSnapshot();
-      saveAutosaveSnapshot(snap).then(() => {
+      saveAutosaveSnapshot(snap).then(saved => {
+        if (!saved) {
+          setLastSavedText('Autosave failed — use Save Project');
+          return;
+        }
+        setLatestAutosave(snap);
         const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         setLastSavedText(`Autosaved ${t}`);
       });
@@ -603,6 +610,12 @@ export default function App() {
   // ============================================================================
   // File Import Handler (Button or Drag & Drop)
   // ============================================================================
+  const rememberProject = useCallback((snapshot: ProjectSnapshot) => {
+    void rememberRecentProject(snapshot).then(setRecentProjects).catch(() => {
+      notify('Could not update Recent Projects. Save an .e3d file to keep your work.', 'error');
+    });
+  }, [notify]);
+
   const handleImportedFiles = useCallback(
     async (files: FileList | File[] | null) => {
       if (!files || files.length === 0) return;
@@ -627,6 +640,7 @@ export default function App() {
           hasModifiedRef.current = false;
           setHasUnsavedChanges(false);
           setLastSavedText('Loaded project');
+          rememberProject(snap);
           notify(`Opened project "${snap.projectName}" (${snap.parts.length} parts).`);
         } else {
           pushHistory();
@@ -639,8 +653,18 @@ export default function App() {
         notify(err instanceof Error ? err.message : 'Failed to import file.', 'error');
       }
     },
-    [parts.length, pushHistory, notify]
+    [parts.length, pushHistory, notify, rememberProject]
   );
+
+  const openStoredProject = useCallback(async (stored: { snapshot: ProjectSnapshot; autosave: boolean }) => {
+    await handleImportedFiles([new File([JSON.stringify(stored.snapshot)], 'recent.e3d')]);
+    if (stored.autosave) {
+      hasModifiedRef.current = true;
+      setHasUnsavedChanges(true);
+      setLastSavedText('Restored autosave — save project to keep a file');
+    }
+    setRecoverySnapshot(null);
+  }, [handleImportedFiles]);
 
   // ============================================================================
   const openedReview = useRef(false);
@@ -906,6 +930,22 @@ export default function App() {
     (action: string, payload?: unknown) => {
       switch (action) {
         // FILE
+        case 'file:exit': {
+          const desktop = (window as Window & { easy3dDesktop?: { exit(): void } }).easy3dDesktop;
+          if (desktop) desktop.exit();
+          else window.close();
+          break;
+        }
+        case 'file:recent': {
+          const stored = payload as { snapshot: ProjectSnapshot; autosave: boolean };
+          if (hasUnsavedChanges && parts.length > 0) {
+            pendingStoredProject.current = stored;
+            setPendingProjectAction('recent');
+          } else {
+            void openStoredProject(stored);
+          }
+          break;
+        }
         case 'file:new':
           if (hasUnsavedChanges && parts.length > 0) {
             setPendingProjectAction('new');
@@ -932,7 +972,7 @@ export default function App() {
             setGroups([]);
             setSelectedIds([]);
             setActiveTool('select');
-            clearAutosaveSnapshot();
+
             setLastSavedText('Autosave ready');
             notify('Closed current project.');
           }
@@ -950,7 +990,8 @@ export default function App() {
         case 'file:save': {
           const snap = buildSnapshot();
           exportProjectFile(snap);
-          saveAutosaveSnapshot(snap);
+          rememberProject(snap);
+          void saveAutosaveSnapshot(snap).then(saved => { if (saved) setLatestAutosave(snap); });
           setHasUnsavedChanges(false);
           setLastSavedText('Saved project');
           notify(`Saved "${projectName}.e3d".`);
@@ -1305,6 +1346,8 @@ export default function App() {
       handleRedo,
       runBoolean,
       notify,
+      rememberProject,
+      openStoredProject,
     ]
   );
 
@@ -1690,10 +1733,18 @@ export default function App() {
       if (saveFirst) {
         const snap = buildSnapshot();
         exportProjectFile(snap);
-        saveAutosaveSnapshot(snap);
+        rememberProject(snap);
+        void saveAutosaveSnapshot(snap).then(saved => { if (saved) setLatestAutosave(snap); });
       }
 
       setPendingProjectAction(null);
+
+      if (action === 'recent') {
+        const stored = pendingStoredProject.current;
+        pendingStoredProject.current = null;
+        if (stored) void openStoredProject(stored);
+        return;
+      }
 
       if (action === 'open') {
         if (saveFirst) {
@@ -1716,14 +1767,14 @@ export default function App() {
       setLastSavedText('Autosave ready');
 
       if (action === 'close') {
-        clearAutosaveSnapshot();
+
         notify(saveFirst ? `Saved "${projectName}.e3d" and closed project.` : 'Closed project.');
       } else {
-        clearAutosaveSnapshot();
+
         notify(saveFirst ? `Saved "${projectName}.e3d" and started a new project.` : 'Started a new empty project.');
       }
     },
-    [pendingProjectAction, buildSnapshot, projectName, notify]
+    [pendingProjectAction, buildSnapshot, projectName, notify, rememberProject, openStoredProject]
   );
 
   // Minimized Windows Taskbar State
@@ -1829,6 +1880,8 @@ export default function App() {
 
       {/* Top Classic Windows Menu Bar + Window Controls */}
       <MenuBar
+        recentProjects={recentProjects}
+        latestAutosave={latestAutosave}
         projectName={projectName}
         hasUnsavedChanges={hasUnsavedChanges}
         onRenameProject={(n) => {
@@ -1877,8 +1930,6 @@ export default function App() {
         snapEnabled={snapEnabled}
         gridStepMm={gridStepMm}
         units={units}
-        canUndo={past.length > 0}
-        canRedo={future.length > 0}
         hasSelection={selectedIds.length > 0}
         selectionCount={selectedIds.length}
         onAction={handleAction}
@@ -1939,7 +1990,6 @@ export default function App() {
               type="button"
               onClick={() => {
                 setRecoverySnapshot(null);
-                clearAutosaveSnapshot();
               }}
               className="px-2.5 py-1 rounded border cursor-pointer"
               style={{
@@ -2320,7 +2370,7 @@ export default function App() {
               <h2 className="text-sm font-semibold">
                 {pendingProjectAction === 'new'
                   ? 'Save Before Starting a New Project?'
-                  : pendingProjectAction === 'open'
+                  : (pendingProjectAction === 'open' || pendingProjectAction === 'recent')
                   ? 'Save Before Opening Another Project?'
                   : 'Save Changes Before Closing?'}
               </h2>
@@ -2341,7 +2391,7 @@ export default function App() {
               <code className="font-mono">.e3d</code> copy to your computer before{' '}
               {pendingProjectAction === 'new'
                 ? 'starting a new empty project'
-                : pendingProjectAction === 'open'
+                : (pendingProjectAction === 'open' || pendingProjectAction === 'recent')
                 ? 'opening another project'
                 : 'closing'}
               ?
@@ -2375,7 +2425,7 @@ export default function App() {
               >
                 {pendingProjectAction === 'new'
                   ? 'Save & Start New'
-                  : pendingProjectAction === 'open'
+                  : (pendingProjectAction === 'open' || pendingProjectAction === 'recent')
                   ? 'Save & Open...'
                   : 'Save & Close'}
               </button>
@@ -2411,7 +2461,8 @@ export default function App() {
                   const snap = buildSnapshot(finalName);
                   setProjectName(finalName);
                   exportProjectFile(snap, finalName);
-                  saveAutosaveSnapshot(snap);
+                  rememberProject(snap);
+                  void saveAutosaveSnapshot(snap).then(saved => { if (saved) setLatestAutosave(snap); });
                   setHasUnsavedChanges(false);
                   setLastSavedText('Saved project');
                   setSaveAsModalOpen(false);
@@ -2442,7 +2493,8 @@ export default function App() {
                   const snap = buildSnapshot(finalName);
                   setProjectName(finalName);
                   exportProjectFile(snap, finalName);
-                  saveAutosaveSnapshot(snap);
+                  rememberProject(snap);
+                  void saveAutosaveSnapshot(snap).then(saved => { if (saved) setLatestAutosave(snap); });
                   setHasUnsavedChanges(false);
                   setLastSavedText('Saved project');
                   setSaveAsModalOpen(false);

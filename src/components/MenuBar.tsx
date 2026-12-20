@@ -15,6 +15,8 @@ import {
   Square,
   Sun,
   X,
+  Undo2,
+  Redo2,
 } from 'lucide-react';
 import {
   ActiveTool,
@@ -25,9 +27,12 @@ import {
   ShadingMode,
   TransformMode,
   Units,
+  ProjectSnapshot,
 } from '../types/model';
 
 interface MenuBarProps {
+  recentProjects: ProjectSnapshot[];
+  latestAutosave: ProjectSnapshot | null;
   projectName: string;
   hasUnsavedChanges?: boolean;
   onRenameProject: (name: string) => void;
@@ -71,6 +76,8 @@ const PRIMITIVE_ITEMS: Array<{ kind: PrimitiveKind; label: string }> = [
 ];
 
 export const MenuBar: React.FC<MenuBarProps> = ({
+  recentProjects,
+  latestAutosave,
   projectName,
   hasUnsavedChanges = false,
   onRenameProject,
@@ -189,7 +196,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
   return (
     <header
       ref={barRef}
-      className="easy-menu min-h-11 pl-3 pr-0 flex flex-wrap items-center justify-between gap-x-3 border-b shrink-0 relative z-30"
+      className="easy-menu min-h-11 pl-3 pr-2 pt-2 flex flex-wrap items-center justify-between gap-x-3 border-b shrink-0 relative z-30"
       style={{
         backgroundColor: 'var(--e3d-surface)',
         borderColor: 'var(--e3d-border)',
@@ -236,7 +243,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                 {/* FILE MENU */}
                 {isOpen && m.id === 'file' && (
                   <div
-                    className="absolute left-0 top-full mt-1 w-60 rounded-lg border p-1.5 shadow-xl z-50"
+                    className="absolute left-0 top-full mt-1 w-80 max-h-[calc(100vh-110px)] overflow-y-auto rounded-lg border p-1.5 shadow-xl z-50"
                     style={{
                       backgroundColor: 'var(--e3d-surface)',
                       borderColor: 'var(--e3d-border)',
@@ -244,6 +251,25 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                   >
                     <MenuItem label="New Project" shortcut="Ctrl+N" onClick={() => run('file:new')} />
                     <MenuItem label="Open Project (.e3d)..." shortcut="Ctrl+O" onClick={() => run('file:open')} />
+                    <details className="recent-projects">
+                      <summary className="px-3 py-1.5 text-xs cursor-pointer">Open Recent</summary>
+                      <div className="max-h-64 overflow-y-auto pl-2">
+                        <MenuSectionLabel>Latest autosave</MenuSectionLabel>
+                        <MenuItem
+                          label={latestAutosave ? `${latestAutosave.projectName} — ${new Date(latestAutosave.savedAt).toLocaleString()}` : 'No autosave available'}
+                          disabled={!latestAutosave}
+                          onClick={() => run('file:recent', { snapshot: latestAutosave, autosave: true })}
+                        />
+                        <MenuDivider />
+                        <MenuSectionLabel>Recent projects · up to 10 local copies</MenuSectionLabel>
+                        {recentProjects.length === 0 && <MenuItem label="No recent projects yet" disabled onClick={() => {}} />}
+                        {recentProjects.map(project => (
+                          <MenuItem key={project.projectName} label={project.projectName}
+                            shortcut={new Date(project.savedAt).toLocaleDateString()}
+                            onClick={() => run('file:recent', { snapshot: project, autosave: false })} />
+                        ))}
+                      </div>
+                    </details>
                     <MenuItem label="Close" shortcut="Ctrl+W" onClick={() => run('file:close')} />
                     <MenuDivider />
                     <MenuItem label="Save Project" shortcut="Ctrl+S" onClick={() => run('file:save')} />
@@ -256,6 +282,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                     <MenuItem label="Export as STL (Binary)" shortcut="Ctrl+E" onClick={() => run('file:export-stl')} />
                     <MenuItem label="Export as 3MF (Slicer Multi-Part)" onClick={() => run('file:export-3mf')} />
                     <MenuItem label="Export as OBJ" onClick={() => run('file:export-obj')} />
+                    <MenuDivider />
+                    <MenuItem label="Exit" shortcut="Alt+F4" onClick={() => run('file:exit')} />
                   </div>
                 )}
 
@@ -368,7 +396,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                 {/* VIEW MENU */}
                 {isOpen && m.id === 'view' && (
                   <div
-                    className="absolute left-0 top-full mt-1 w-60 rounded-lg border p-1.5 shadow-xl z-50"
+                    className="absolute left-0 top-full mt-1 w-80 max-h-[calc(100vh-110px)] overflow-y-auto rounded-lg border p-1.5 shadow-xl z-50"
                     style={{
                       backgroundColor: 'var(--e3d-surface)',
                       borderColor: 'var(--e3d-border)',
@@ -400,7 +428,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                 {/* CUSTOMIZE MENU */}
                 {isOpen && m.id === 'customize' && (
                   <div
-                    className="absolute left-0 top-full mt-1 w-60 rounded-lg border p-1.5 shadow-xl z-50"
+                    className="absolute left-0 top-full mt-1 w-80 max-h-[calc(100vh-110px)] overflow-y-auto rounded-lg border p-1.5 shadow-xl z-50"
                     style={{
                       backgroundColor: 'var(--e3d-surface)',
                       borderColor: 'var(--e3d-border)',
@@ -470,7 +498,15 @@ export const MenuBar: React.FC<MenuBarProps> = ({
       </div>
 
       {/* Center: Inline Editable Project Name & Quiet Autosave Info */}
-      <div className="project-title flex flex-1 justify-center items-center gap-2 min-w-0">
+      <div className="project-title flex flex-wrap justify-center items-center gap-2 min-w-0">
+        <div className="flex items-center gap-1 mr-auto" aria-label="History controls">
+          <button type="button" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={() => run('edit:undo')}
+            className="flex items-center gap-1 px-2 py-1 text-xs rounded border disabled:opacity-35 cursor-pointer"
+            style={{ borderColor: 'var(--e3d-border)' }}><Undo2 className="w-3.5 h-3.5" />Undo</button>
+          <button type="button" title="Redo (Ctrl+Y)" disabled={!canRedo} onClick={() => run('edit:redo')}
+            className="flex items-center gap-1 px-2 py-1 text-xs rounded border disabled:opacity-35 cursor-pointer"
+            style={{ borderColor: 'var(--e3d-border)' }}><Redo2 className="w-3.5 h-3.5" />Redo</button>
+        </div>
         {editingTitle ? (
           <input
             type="text"
@@ -662,7 +698,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
 
           {openMenu === 'export' && (
             <div
-              className="absolute right-0 top-full mt-1 w-60 rounded-lg border p-1.5 shadow-xl z-50"
+              className="absolute right-0 top-full mt-1 w-80 max-h-[calc(100vh-110px)] overflow-y-auto rounded-lg border p-1.5 shadow-xl z-50"
               style={{
                 backgroundColor: 'var(--e3d-surface)',
                 borderColor: 'var(--e3d-border)',

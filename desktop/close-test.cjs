@@ -30,6 +30,7 @@ async function launchTestApp() {
       this.webContents.executeJavaScript = async () => { cleanExitRecorded = true; };
     }
     loadURL() { return Promise.resolve(); }
+    close() { this.emit('close', { preventDefault() {} }); }
     destroy() {
       closed = true;
       this.emit('closed');
@@ -40,6 +41,7 @@ async function launchTestApp() {
   const electron = {
     app,
     ipcMain,
+    Menu: { setApplicationMenu(menu) { assert.equal(menu, null); } },
     BrowserWindow: TestWindow,
     dialog: {
       showMessageBoxSync(_window, options) {
@@ -74,6 +76,12 @@ async function launchTestApp() {
       return closed;
     },
     get cleanExitRecorded() { return cleanExitRecorded; },
+    async exit(response = 0) {
+      choice = response;
+      ipcMain.emit('easy3d:exit', { sender: window.webContents });
+      await new Promise(resolve => setImmediate(resolve));
+      return closed;
+    },
     get prompts() { return prompts; },
     get serviceStopped() { return serviceStopped; },
   };
@@ -96,4 +104,13 @@ test('unsaved changes allow cancelling, then closing on a second attempt', async
   assert.equal(app.cleanExitRecorded, true);
   assert.equal(app.serviceStopped, true);
   assert.equal(app.prompts, 2);
+});
+
+test('File Exit uses the same unsaved-changes confirmation and shutdown', async () => {
+  const app = await launchTestApp();
+  assert.equal(await app.close(true, 0), false);
+  assert.equal(await app.exit(0), false);
+  assert.equal(app.serviceStopped, false);
+  assert.equal(await app.exit(1), true);
+  assert.equal(app.serviceStopped, true);
 });

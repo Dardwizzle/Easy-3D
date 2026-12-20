@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Magnet, Redo2, Undo2 } from 'lucide-react';
+import { Magnet } from 'lucide-react';
 import { HollowCubeIcon } from './HollowCubeIcon';
 import {
   BuildGrid3DIcon,
@@ -40,8 +40,6 @@ interface QuickToolbarProps {
   snapEnabled: boolean;
   gridStepMm: number;
   units: Units;
-  canUndo: boolean;
-  canRedo: boolean;
   hasSelection: boolean;
   selectionCount: number;
   onAction: (action: string, payload?: unknown) => void;
@@ -65,8 +63,6 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
   snapEnabled,
   gridStepMm,
   units,
-  canUndo,
-  canRedo,
   hasSelection,
   onAction,
 }) => {
@@ -118,7 +114,7 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
       draggable={Boolean(draggablePrimitive)}
       onDragStart={draggablePrimitive ? (e) => startPrimitiveDrag(e, draggablePrimitive) : undefined}
       onClick={onClick}
-      className={`h-[48px] min-w-[46px] px-1.5 flex flex-col items-center justify-center gap-0.5 rounded-lg border transition-[transform,background-color,box-shadow] duration-150 whitespace-nowrap shrink-0 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer select-none ${
+      className={`h-[40px] min-w-[38px] px-1 flex flex-col items-center justify-center gap-0.5 rounded-lg border transition-[transform,background-color,box-shadow] duration-150 whitespace-nowrap shrink-0 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer select-none ${
         active
           ? 'translate-y-[1px]'
           : disabled
@@ -164,7 +160,7 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
   );
 
   const Sep = () => (
-    <div className="h-9 w-px mx-1.5 shrink-0" style={{ backgroundColor: 'var(--e3d-border)' }} />
+    <div className="h-8 w-px mx-1 shrink-0" style={{ backgroundColor: 'var(--e3d-border)' }} />
   );
 
   const anyVisible = Object.values(visibility).some(Boolean);
@@ -172,60 +168,12 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
 
   return (
     <div
-      className="h-[62px] px-2.5 flex items-center gap-1 border-b overflow-x-auto shrink-0 relative z-20"
+      className="quick-toolbar h-[54px] px-2 flex items-center gap-1 border-b overflow-x-auto shrink-0 relative z-20"
       style={{
         backgroundColor: 'var(--e3d-surface-2)',
         borderColor: 'var(--e3d-border)',
       }}
     >
-      {/* Compact Stacked Tactile Undo / Redo */}
-      <div className="flex flex-col gap-1 shrink-0">
-        <button
-          type="button"
-          title="Undo (Ctrl+Z)"
-          disabled={!canUndo}
-          onClick={() => onAction('edit:undo')}
-          className="h-[22px] px-2 flex items-center gap-1 rounded border text-[10px] font-medium transition-[transform,background-color] duration-150 whitespace-nowrap disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer active:translate-y-[1px]"
-          style={{
-            backgroundColor: 'var(--e3d-surface)',
-            borderColor: 'var(--e3d-border)',
-            color: 'var(--e3d-text)',
-            boxShadow: canUndo ? 'inset 0 1px 0 rgba(255,255,255,0.1), 0 1.5px 0 rgba(0,0,0,0.24)' : 'none',
-          }}
-          onMouseEnter={(e) => {
-            if (canUndo) e.currentTarget.style.backgroundColor = 'var(--e3d-surface-hover)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'var(--e3d-surface)';
-          }}
-        >
-          <Undo2 className="w-3 h-3 shrink-0" />
-          <span>Undo</span>
-        </button>
-        <button
-          type="button"
-          title="Redo (Ctrl+Y)"
-          disabled={!canRedo}
-          onClick={() => onAction('edit:redo')}
-          className="h-[22px] px-2 flex items-center gap-1 rounded border text-[10px] font-medium transition-[transform,background-color] duration-150 whitespace-nowrap disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer active:translate-y-[1px]"
-          style={{
-            backgroundColor: 'var(--e3d-surface)',
-            borderColor: 'var(--e3d-border)',
-            color: 'var(--e3d-text)',
-            boxShadow: canRedo ? 'inset 0 1px 0 rgba(255,255,255,0.1), 0 1.5px 0 rgba(0,0,0,0.24)' : 'none',
-          }}
-          onMouseEnter={(e) => {
-            if (canRedo) e.currentTarget.style.backgroundColor = 'var(--e3d-surface-hover)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'var(--e3d-surface)';
-          }}
-        >
-          <Redo2 className="w-3 h-3 shrink-0" />
-          <span>Redo</span>
-        </button>
-      </div>
-
       {/* Transform, Direct Push/Pull & Snap */}
       {visibility.transform && (
         <>

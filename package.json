@@ -82,6 +82,7 @@
       }
     ],
     "win": {
+      "icon": "public/app-icon.ico",
       "target": "nsis",
       "artifactName": "Easy-3D-Studio-Setup-${version}.${ext}"
     },

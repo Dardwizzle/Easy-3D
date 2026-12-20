@@ -121,8 +121,18 @@ button:focus-visible, select:focus-visible {
 input[type="range"], input[type="checkbox"] { accent-color: var(--e3d-accent); }
 
 .easy-menu { container: menu / inline-size; }
+.project-title {
+  order: 3;
+  flex-basis: 100%;
+  padding: 6px 0;
+  margin-top: 6px;
+  border-top: 1px solid var(--e3d-border);
+}
+.quick-toolbar > button > span:first-child > svg { width: 19px; height: 19px; }
+.recent-projects button > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+.recent-projects button { gap: 8px; }
 @container menu (width < 1440px) {
-  .project-title { order: 3; flex-basis: 100%; padding-block: 2px; border-top: 1px solid var(--e3d-border); }
+  .project-title { flex-basis: 100%; }
 }
 @container menu (width < 1280px) {
   .easy-menu > div:last-child > button[title^="Import"] { display: none; }

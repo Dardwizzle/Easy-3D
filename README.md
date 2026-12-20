@@ -32,6 +32,7 @@ The Windows desktop application bundles its own local modeling service. It runs 
 - **Editable features** — Rebuild new Boolean results from their source shapes. Change a plate width while keeping its cutting cylinder unchanged.
 - **Print preparation** — Split, hollow, emboss, inspect, and repair meshes. Check dimensions in the build workspace.
 - **Projects** — Save editable .e3d projects and reopen them later.
+- **Open Recent** — Reopen up to ten locally stored project copies, or the latest autosave, from File → Open Recent. Projects with the same name share one recent entry. Use Save Project to keep a separate .e3d file.
 - **Optional MCP bridge** — Allow compatible AI tools to interact with the current scene. The bridge starts off by default.
 - **Workspace** — Charcoal theme, orange accents, configurable tools, and an interactive viewport.
 

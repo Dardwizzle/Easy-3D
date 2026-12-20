@@ -10,6 +10,43 @@ const DB_NAME = 'easy3d_studio_db';
 const DB_VERSION = 1;
 const STORE_NAME = 'autosaves';
 const AUTOSAVE_KEY = 'latest_session';
+const RECENT_PROJECTS_KEY = 'recent_projects';
+
+export async function loadRecentProjects(): Promise<ProjectSnapshot[]> {
+  const db = await openDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const request = tx.objectStore(STORE_NAME).get(RECENT_PROJECTS_KEY);
+      request.onsuccess = () => resolve(Array.isArray(request.result) ? request.result : []);
+      request.onerror = () => reject(request.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function rememberRecentProject(snapshot: ProjectSnapshot): Promise<ProjectSnapshot[]> {
+  const db = await openDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const request = store.get(RECENT_PROJECTS_KEY);
+      let projects: ProjectSnapshot[] = [];
+      request.onsuccess = () => {
+        const previous: ProjectSnapshot[] = Array.isArray(request.result) ? request.result : [];
+        projects = [snapshot, ...previous.filter(project => project.projectName !== snapshot.projectName)].slice(0, 10);
+        store.put(projects, RECENT_PROJECTS_KEY);
+      };
+      tx.oncomplete = () => resolve(projects);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
 const THEME_STORAGE_KEY = 'easy3d_theme_v1';
 const TOOLBAR_STORAGE_KEY = 'easy3d_toolbar_v1';
 const SETTINGS_STORAGE_KEY = 'easy3d_settings_v1';
@@ -29,7 +66,7 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-export async function saveAutosaveSnapshot(snapshot: ProjectSnapshot): Promise<void> {
+export async function saveAutosaveSnapshot(snapshot: ProjectSnapshot): Promise<boolean> {
   try {
     const db = await openDatabase();
     await new Promise<void>((resolve, reject) => {
@@ -39,8 +76,9 @@ export async function saveAutosaveSnapshot(snapshot: ProjectSnapshot): Promise<v
       tx.onerror = () => reject(tx.error);
     });
     db.close();
+    return true;
   } catch {
-    // Fallback silently if storage quota or private browsing blocks IndexedDB
+    return false;
   }
 }
 
