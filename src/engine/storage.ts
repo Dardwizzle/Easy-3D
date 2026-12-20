@@ -77,12 +77,12 @@ export async function clearAutosaveSnapshot(): Promise<void> {
 
 export const DEFAULT_THEME: ThemeConfig = {
   mode: 'dark',
-  accentPreset: 'blue',
-  primaryAccent: '#3b82f6',
-  secondaryAccent: '#38bdf8',
-  uiBg: '#0f1217',
-  uiSurface: '#171b22',
-  viewportBg: '#131720',
+  accentPreset: 'orange',
+  primaryAccent: '#f97316',
+  secondaryAccent: '#fbbf24',
+  uiBg: '#121212',
+  uiSurface: '#202020',
+  viewportBg: '#191919',
 };
 
 export const DEFAULT_LIGHT_THEME: ThemeConfig = {
@@ -105,6 +105,7 @@ export const DEFAULT_TOOLBAR: ToolbarVisibility = {
 };
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
+  mcpEnabled: false,
   autosaveEnabled: true,
   autosaveDelaySec: 2,
   undoLimit: 40,
@@ -120,7 +121,17 @@ export function loadThemeConfig(): ThemeConfig {
   try {
     const raw = localStorage.getItem(THEME_STORAGE_KEY);
     if (!raw) return DEFAULT_THEME;
-    return { ...DEFAULT_THEME, ...JSON.parse(raw) };
+    const saved = JSON.parse(raw);
+    // Upgrade only the previous stock dark surfaces, retaining custom choices.
+    if (saved.mode === 'dark' && saved.uiBg === '#0f1217' &&
+        saved.uiSurface === '#171b22' && saved.viewportBg === '#131720') {
+      saved.uiBg = DEFAULT_THEME.uiBg;
+      saved.uiSurface = DEFAULT_THEME.uiSurface;
+      saved.viewportBg = DEFAULT_THEME.viewportBg;
+      if (saved.accentPreset === 'blue' && saved.primaryAccent === '#3b82f6' &&
+          saved.secondaryAccent === '#38bdf8') return DEFAULT_THEME;
+    }
+    return { ...DEFAULT_THEME, ...saved };
   } catch {
     return DEFAULT_THEME;
   }

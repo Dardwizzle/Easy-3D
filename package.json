@@ -1,7 +1,7 @@
 {
-  "name": "react-example",
+  "name": "easy-3d-studio",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -9,7 +9,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "desktop:prepare": "npm run build && node desktop/build-server.cjs",
+    "desktop:dev": "npm run desktop:prepare && electron .",
+    "desktop:package": "npm run desktop:prepare && electron-builder --win nsis --x64"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -39,9 +42,52 @@
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
     "docx": "^9.16.2",
-    "esbuild": "^0.25.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "linkedom": "^0.18.15",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2"
+  },
+  "description": "Easy 3D Studio desktop modeling",
+  "author": "Eutopian Trader, LLC",
+  "main": "desktop/main.cjs",
+  "build": {
+    "appId": "com.eutopiantrader.easy3d",
+    "productName": "Easy 3D Studio",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "desktop/main.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "desktop-build",
+        "to": "service"
+      },
+      {
+        "from": "dist",
+        "to": "service/dist"
+      },
+      {
+        "from": "public/docs",
+        "to": "service/docs",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "artifactName": "Easy-3D-Studio-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "electronDist": "node_modules/electron/dist"
   }
 }

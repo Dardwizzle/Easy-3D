@@ -7,7 +7,7 @@ import JSZip from 'jszip';
 import { ProjectSnapshot, ScenePart } from '../types/model';
 import {
   bakePartToWorldGeometry,
-  dropPartToGround,
+  getPartWorldBoundingBox,
   generateId,
   PART_PALETTE,
   recenterWorldGeometry,
@@ -245,15 +245,6 @@ function normalizeImportedPart(
   colorIndex: number,
   customColor?: string
 ): ScenePart {
-  geo.computeBoundingBox();
-  const size = new THREE.Vector3();
-  geo.boundingBox!.getSize(size);
-  const maxDim = Math.max(size.x, size.y, size.z);
-  // If an imported mesh is tiny (e.g. modeled in meters < 2 units), auto-scale gently only if < 0.5mm
-  if (maxDim > 0 && maxDim < 0.5) {
-    geo.scale(1000, 1000, 1000);
-  }
-
   const { geometryData, position } = recenterWorldGeometry(geo);
   geo.dispose();
 
@@ -271,7 +262,17 @@ function normalizeImportedPart(
     geometryData,
     sourceKind: 'imported',
   };
-  return dropPartToGround(part);
+  return part;
+}
+
+// Preserve relative offsets and millimetre scale across an entire import.
+function placeAssembly(parts: ScenePart[]): ScenePart[] {
+  const floor = parts.reduce((min, part) => Math.min(min, getPartWorldBoundingBox(part).min.y), Infinity);
+  if (!Number.isFinite(floor)) throw new Error('Invalid mesh bounds.');
+  return parts.map(part => {
+    const [x, y, z] = part.position;
+    return { ...part, position: [x, y - floor, z] };
+  });
 }
 
 async function parse3MFFile(buffer: ArrayBuffer, fallbackName: string, startColorIdx: number): Promise<ScenePart[]> {
@@ -434,7 +435,7 @@ export async function importModelFile(
     rawGeo.dispose();
     return {
       type: 'parts',
-      parts: [normalizeImportedPart(yUp, baseName, existingPartCount)],
+      parts: placeAssembly([normalizeImportedPart(yUp, baseName, existingPartCount)]),
     };
   }
 
@@ -461,13 +462,13 @@ export async function importModelFile(
     if (parts.length === 0) {
       throw new Error('No meshes were found in this OBJ file.');
     }
-    return { type: 'parts', parts };
+    return { type: 'parts', parts: placeAssembly(parts) };
   }
 
   if (lower.endsWith('.3mf')) {
     const buffer = await file.arrayBuffer();
     const parts = await parse3MFFile(buffer, baseName, existingPartCount);
-    return { type: 'parts', parts };
+    return { type: 'parts', parts: placeAssembly(parts) };
   }
 
   throw new Error('Unsupported file format. Import STL, OBJ, 3MF, or Easy 3D (.e3d) project files.');

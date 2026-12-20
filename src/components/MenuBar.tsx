@@ -189,14 +189,14 @@ export const MenuBar: React.FC<MenuBarProps> = ({
   return (
     <header
       ref={barRef}
-      className="h-11 pl-3 pr-0 flex items-center justify-between gap-3 border-b shrink-0 relative z-30"
+      className="easy-menu min-h-11 pl-3 pr-0 flex flex-wrap items-center justify-between gap-x-3 border-b shrink-0 relative z-30"
       style={{
         backgroundColor: 'var(--e3d-surface)',
         borderColor: 'var(--e3d-border)',
       }}
     >
       {/* Left: Brand Icon + Title + Classic Windows Menu Bar */}
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-3 shrink-0">
         <div className="flex items-center gap-2 shrink-0 pr-1">
           <img
             src="/assets/aistudio/easy_3d_app_icon_1796963928611_c31caefd.jpg"
@@ -209,7 +209,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             className="text-sm font-bold tracking-tight whitespace-nowrap"
             style={{ color: 'var(--e3d-text)' }}
           >
-            Easy 3D
+            Easy <span style={{ color: "var(--e3d-accent)" }}>3D</span>
           </span>
         </div>
 
@@ -217,7 +217,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           {topMenus.map((m) => {
             const isOpen = openMenu === m.id;
             return (
-              <div key={m.id} className="relative">
+              <div key={m.id} className="relative z-10">
                 <button
                   type="button"
                   onClick={() => setOpenMenu(isOpen ? null : m.id)}
@@ -470,7 +470,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
       </div>
 
       {/* Center: Inline Editable Project Name & Quiet Autosave Info */}
-      <div className="hidden lg:flex items-center gap-2 min-w-0">
+      <div className="project-title flex flex-1 justify-center items-center gap-2 min-w-0">
         {editingTitle ? (
           <input
             type="text"
@@ -490,7 +490,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                 setEditingTitle(false);
               }
             }}
-            className="px-2 py-0.5 text-xs font-medium rounded border outline-none w-44"
+            className="px-2 py-0.5 text-xs font-medium rounded border outline-none min-w-0 w-44"
             style={{
               backgroundColor: 'var(--e3d-surface-2)',
               borderColor: 'var(--e3d-accent)',
@@ -501,7 +501,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           <button
             type="button"
             onClick={() => setEditingTitle(true)}
-            className="text-xs font-medium truncate max-w-[220px] px-2 py-1 rounded hover:opacity-80 cursor-pointer flex items-center gap-1"
+            className="min-w-0 text-xs font-medium truncate max-w-[220px] px-2 py-1 rounded hover:opacity-80 cursor-pointer flex items-center gap-1"
             style={{ color: 'var(--e3d-text)' }}
             title={
               hasUnsavedChanges
@@ -521,7 +521,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             )}
           </button>
         )}
-        <span className="text-[11px] whitespace-nowrap" style={{ color: 'var(--e3d-text-muted)' }}>
+        <span className="save-time text-[11px] truncate" style={{ color: 'var(--e3d-text-muted)' }}>
           · {lastSavedText}
         </span>
       </div>

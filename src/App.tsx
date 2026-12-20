@@ -1,3 +1,5 @@
+import { rebuildFeature } from './engine/featureHistory';
+import { localResizeFactors } from './engine/dimensionResize';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, Eye, Layers, Maximize2, Printer, RotateCcw, X } from 'lucide-react';
 import {
@@ -226,8 +228,8 @@ export default function App() {
     root.style.setProperty('--e3d-surface-2', adjustSurfaceShade(theme.uiSurface, isDark ? 8 : -9));
     root.style.setProperty('--e3d-surface-hover', adjustSurfaceShade(theme.uiSurface, isDark ? 16 : -18));
     root.style.setProperty('--e3d-border', adjustSurfaceShade(theme.uiSurface, isDark ? 24 : -34));
-    root.style.setProperty('--e3d-text', isDark ? '#f1f5f9' : '#111827');
-    root.style.setProperty('--e3d-text-muted', isDark ? '#94a3b8' : '#526071');
+    root.style.setProperty('--e3d-text', isDark ? '#f5f5f5' : '#111827');
+    root.style.setProperty('--e3d-text-muted', isDark ? '#b2b2b2' : '#526071');
     root.style.setProperty('--e3d-accent', theme.primaryAccent);
     root.style.setProperty('--e3d-accent-secondary', theme.secondaryAccent);
     root.style.setProperty('--e3d-accent-fg', getContrastingForeground(theme.primaryAccent));
@@ -523,15 +525,33 @@ export default function App() {
     [pushHistory]
   );
 
+  const handleRebuildFeature = useCallback((id: string, index: number, dims: [number,number,number]) => {
+    const part=parts.find(p=>p.id===id);
+    if(!part || part.locked) return;
+    try {
+      const rebuilt=rebuildFeature(part,index,dims);
+      pushHistory();
+      setParts(prev=>prev.map(p=>p.id===id?rebuilt:p));
+      notify('Feature rebuilt successfully.');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Feature rebuild failed.', 'error');
+    }
+  },[parts,pushHistory,notify]);
+
   const handleResizePartDimensions = useCallback(
     (id: string, nextDimsMm: [number, number, number], anchor: DimensionAnchor = 'bottom') => {
       const part = parts.find((p) => p.id === id);
       if (!part) return;
       const curDims = getPartWorldDimensions(part);
-      const sx = curDims[0] > 0.001 ? nextDimsMm[0] / curDims[0] : 1;
-      const sy = curDims[1] > 0.001 ? nextDimsMm[1] / curDims[1] : 1;
-      const sz = curDims[2] > 0.001 ? nextDimsMm[2] / curDims[2] : 1;
+      const sx = curDims[0] > 0 ? nextDimsMm[0] / curDims[0] : 1;
+      const sy = curDims[1] > 0 ? nextDimsMm[1] / curDims[1] : 1;
+      const sz = curDims[2] > 0 ? nextDimsMm[2] / curDims[2] : 1;
 
+      const factors = localResizeFactors(part.rotation, [sx, sy, sz]);
+      if (!factors) {
+        notify('For angled parts, use uniform scaling or align the part to a 90° axis before resizing individual dimensions.', 'error');
+        return;
+      }
       const dx = nextDimsMm[0] - curDims[0];
       const dy = nextDimsMm[1] - curDims[1];
       const dz = nextDimsMm[2] - curDims[2];
@@ -551,7 +571,7 @@ export default function App() {
           const updated: ScenePart = {
             ...p,
             position: pos,
-            scale: [p.scale[0] * sx, p.scale[1] * sy, p.scale[2] * sz],
+            scale: [p.scale[0] * factors[0], p.scale[1] * factors[1], p.scale[2] * factors[2]],
           };
           return anchor === 'bottom' ? dropPartToGround(updated) : updated;
         })
@@ -564,7 +584,7 @@ export default function App() {
   // File Import Handler (Button or Drag & Drop)
   // ============================================================================
   const handleImportedFiles = useCallback(
-    async (files: FileList | null) => {
+    async (files: FileList | File[] | null) => {
       if (!files || files.length === 0) return;
       const file = files[0];
       try {
@@ -603,6 +623,20 @@ export default function App() {
   );
 
   // ============================================================================
+  const openedReview = useRef(false);
+  useEffect(() => {
+    if (openedReview.current || parts.length || location.search !== '?review=plate') return;
+    openedReview.current = true;
+    fetch('/Review-Plate.e3d').then(r => {
+      if (!r.ok) throw Error('Could not load the review plate');
+      return r.blob();
+    }).then(b => {
+      if (window.confirm('Open the Easy 3D test plate in this review window?')) {
+        void handleImportedFiles([new File([b],'Review-Plate.e3d')]);
+      }
+    }).catch(err => notify(err.message, 'error'));
+  }, [handleImportedFiles, parts.length, notify]);
+
   // 3D Operations (Booleans, Split, Hollow, Extrude, Revolve, Emboss, Detail, Repair)
   // ============================================================================
   const runBoolean = useCallback(
@@ -1439,7 +1473,22 @@ export default function App() {
     }
   }, []);
 
+  const [mcpReady, setMcpReady] = useState(false);
   useEffect(() => {
+    let cancelled = false;
+    setMcpReady(false);
+    fetch('/api/mcp/enabled', {
+      method:'POST', headers:{'Content-Type':'application/json','X-Requested-With':'Easy3D-Studio'},
+      body:JSON.stringify({enabled:appSettings.mcpEnabled})
+    }).then(async response => {
+      if (!response.ok) throw Error('MCP setting could not be applied.');
+      if (!cancelled) setMcpReady(appSettings.mcpEnabled);
+    }).catch(() => { if (!cancelled) setMcpReady(false); });
+    return () => { cancelled = true; };
+  }, [appSettings.mcpEnabled]);
+
+  useEffect(() => {
+    if (!mcpReady) return;
     let disposed = false;
     let reconnectTimer: number | null = null;
     let pingTimer: number | null = null;
@@ -1604,7 +1653,7 @@ export default function App() {
         mcpWsRef.current = null;
       }
     };
-  }, [sendMcpSceneSync]);
+  }, [sendMcpSceneSync, mcpReady]);
 
   // Keep the MCP server's scene state snapshot synced whenever the user edits manually
   useEffect(() => {
@@ -2168,6 +2217,7 @@ export default function App() {
           dimAnchor={dimAnchor}
           onChangeDimAnchor={setDimAnchor}
           onResizePartDimensions={handleResizePartDimensions}
+          onRebuildFeature={handleRebuildFeature}
           onRunSplit={runSplit}
           onRunHollow={runHollow}
           onRunEmboss={runEmboss}

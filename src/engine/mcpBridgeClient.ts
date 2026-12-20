@@ -25,8 +25,8 @@ import {
   splitPartByPlane,
 } from './geometryKernel';
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
+function round4(n: number): number {
+  return Math.round(n * 10000) / 10000;
 }
 
 export function summarizePartForMcp(part: ScenePart): McpPartSummary {
@@ -40,16 +40,16 @@ export function summarizePartForMcp(part: ScenePart): McpPartSummary {
     locked: part.locked,
     color: part.color,
     materialPreset: part.materialPreset,
-    dimensionsMm: [round2(dims[0]), round2(dims[1]), round2(dims[2])],
-    positionMm: [round2(part.position[0]), round2(part.position[1]), round2(part.position[2])],
+    dimensionsMm: [round4(dims[0]), round4(dims[1]), round4(dims[2])],
+    positionMm: [round4(part.position[0]), round4(part.position[1]), round4(part.position[2])],
     rotationDeg: [
-      round2(THREE.MathUtils.radToDeg(part.rotation[0])),
-      round2(THREE.MathUtils.radToDeg(part.rotation[1])),
-      round2(THREE.MathUtils.radToDeg(part.rotation[2])),
+      round4(THREE.MathUtils.radToDeg(part.rotation[0])),
+      round4(THREE.MathUtils.radToDeg(part.rotation[1])),
+      round4(THREE.MathUtils.radToDeg(part.rotation[2])),
     ],
     boundsMm: {
-      min: [round2(box.min.x), round2(box.min.y), round2(box.min.z)],
-      max: [round2(box.max.x), round2(box.max.y), round2(box.max.z)],
+      min: [round4(box.min.x), round4(box.min.y), round4(box.min.z)],
+      max: [round4(box.max.x), round4(box.max.y), round4(box.max.z)],
     },
   };
 }
@@ -140,15 +140,15 @@ export function executeMcpCommand(
       ) {
         const curDims = getPartWorldDimensions(part);
         const sx =
-          payload.widthMm !== undefined && curDims[0] > 0.001
+          payload.widthMm !== undefined && curDims[0] > 0
             ? payload.widthMm / curDims[0]
             : 1;
         const sy =
-          payload.heightMm !== undefined && curDims[1] > 0.001
+          payload.heightMm !== undefined && curDims[1] > 0
             ? payload.heightMm / curDims[1]
             : 1;
         const sz =
-          payload.depthMm !== undefined && curDims[2] > 0.001
+          payload.depthMm !== undefined && curDims[2] > 0
             ? payload.depthMm / curDims[2]
             : 1;
         part = {
@@ -221,15 +221,15 @@ export function executeMcpCommand(
       ) {
         const curDims = getPartWorldDimensions(updated);
         const sx =
-          payload.widthMm !== undefined && curDims[0] > 0.001
+          payload.widthMm !== undefined && curDims[0] > 0
             ? payload.widthMm / curDims[0]
             : 1;
         const sy =
-          payload.heightMm !== undefined && curDims[1] > 0.001
+          payload.heightMm !== undefined && curDims[1] > 0
             ? payload.heightMm / curDims[1]
             : 1;
         const sz =
-          payload.depthMm !== undefined && curDims[2] > 0.001
+          payload.depthMm !== undefined && curDims[2] > 0
             ? payload.depthMm / curDims[2]
             : 1;
         updated = {

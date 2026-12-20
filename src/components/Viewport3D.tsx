@@ -715,7 +715,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     orthoCamera.position.copy(perspCamera.position);
 
     // 3-Point Studio Lighting
-    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.82);
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x292929, 0.82);
     scene.add(hemiLight);
 
     const keyLight = new THREE.DirectionalLight(0xfff5e6, 1.55);
@@ -733,7 +733,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     keyLight.shadow.normalBias = 0.025;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.72);
+    const rimLight = new THREE.DirectionalLight(0xf5f5f5, 0.72);
     rimLight.position.set(-160, 130, -170);
     scene.add(rimLight);
 
@@ -2677,7 +2677,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
     // Solid shadow-receiving build plate base surface
     const plateMat = new THREE.MeshStandardMaterial({
-      color: theme.mode === 'dark' ? 0x181e28 : 0xe4eaf2,
+      color: theme.mode === 'dark' ? 0x272727 : 0xe4eaf2,
       roughness: 0.78,
       metalness: 0.12,
       polygonOffset: true,
@@ -2759,7 +2759,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
     // Subtle solid base slab underneath the grid surface
     const slabMat = new THREE.MeshStandardMaterial({
-      color: theme.mode === 'dark' ? 0x10141c : 0xcbd5e1,
+      color: theme.mode === 'dark' ? 0x151515 : 0xcbd5e1,
       roughness: 0.85,
       metalness: 0.25,
     });
@@ -2809,7 +2809,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         new THREE.BoxGeometry(effWidthMm, buildPlate.heightMm, effDepthMm)
       );
       const volMat = new THREE.LineBasicMaterial({
-        color: outOfBounds ? 0xef4444 : theme.mode === 'dark' ? 0x475569 : 0x64748b,
+        color: outOfBounds ? 0xef4444 : theme.mode === 'dark' ? 0x595959 : 0x64748b,
         transparent: true,
         opacity: outOfBounds ? 0.75 : 0.35,
       });

@@ -6,3 +6,13 @@ coverage/
 *.log
 .env*
 !.env.example
+
+desktop-build/
+release/
+*.bundle
+
+.electron-cache/
+.builder-cache/
+electron-download-*/
+node-compile-cache/
+release/

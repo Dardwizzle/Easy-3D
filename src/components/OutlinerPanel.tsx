@@ -98,9 +98,10 @@ export const OutlinerPanel: React.FC<OutlinerPanelProps> = ({
           indented ? 'pl-6' : 'pl-2'
         }`}
         style={{
-          backgroundColor: isSelected ? 'var(--e3d-surface-hover)' : 'transparent',
+          boxShadow: isSelected ? 'inset 3px 0 var(--e3d-accent)' : 'none',
+          backgroundColor: isSelected ? 'color-mix(in srgb, var(--e3d-accent) 13%, var(--e3d-surface))' : 'transparent',
           color: part.visible ? 'var(--e3d-text)' : 'var(--e3d-text-muted)',
-          outline: isSelected ? '1px solid var(--e3d-accent)' : 'none',
+          outlineOffset: '2px',
         }}
       >
         <div className="flex items-center gap-2 min-w-0 flex-1">

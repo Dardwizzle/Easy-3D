@@ -452,6 +452,7 @@ export function performBooleanOperation(
     scale: [1, 1, 1],
     geometryData,
     sourceKind: 'csg',
+    featureHistory: { operation: op, operands: parts.map(p => ({ ...p, position: [p.position[0]-position[0], p.position[1]-position[1], p.position[2]-position[2]] })) },
   };
 }
 

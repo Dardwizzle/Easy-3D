@@ -20,7 +20,8 @@ import type {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = process.env.EASY3D_DESKTOP === '1' ? 31860 : Number(process.env.PORT) || 3000;
+let mcpEnabled = process.env.EASY3D_MCP_ENABLED === '1';
 const IS_PROD = process.env.NODE_ENV === 'production';
 
 // ============================================================================
@@ -112,18 +113,9 @@ function sendCommandToViewport(
 
   const client = getPrimaryViewportClient();
   if (!client) {
-    // Queue up to 25 commands so they execute automatically as soon as the user opens Easy 3D
-    if (queuedHeadlessCommands.length < 25) {
-      queuedHeadlessCommands.push(msg);
-    }
     return Promise.resolve({
-      kind: 'mcp:result',
-      requestId,
-      ok: true,
-      message:
-        'No live Easy 3D browser tab is currently connected; command queued and will apply automatically when Easy 3D opens.',
-      data: { queued: true, queueDepth: queuedHeadlessCommands.length },
-      scene: latestSceneSummary ?? undefined,
+      kind:'mcp:result', requestId, ok:false,
+      message:'Open an enabled Easy 3D viewport before sending commands.'
     });
   }
 
@@ -197,7 +189,7 @@ const HexColorSchema = z
   .regex(/^#[0-9a-fA-F]{6}$/, 'Color must be a 6-digit hex code like #3b82f6');
 
 const AxisSchema = z.enum(['x', 'y', 'z']);
-const DimMmSchema = z.number().finite().min(0.5).max(1000);
+const DimMmSchema = z.number().finite().positive().max(1000);
 const CoordMmSchema = z.number().finite().min(-1000).max(1000);
 
 function formatToolResult(res: McpCommandResponseMessage) {
@@ -640,6 +632,23 @@ async function startServer() {
   // --------------------------------------------------------------------------
   // Official MCP Streamable HTTP Endpoint (/mcp) — Bearer Token Protected
   // --------------------------------------------------------------------------
+  app.post('/api/mcp/enabled', (req, res) => {
+    if (!isSameOrigin(req) || req.headers['x-requested-with'] !== 'Easy3D-Studio' || typeof req.body?.enabled !== 'boolean') {
+      res.status(403).json({error:'Invalid request'}); return;
+    }
+    mcpEnabled = req.body.enabled;
+    if (!mcpEnabled) {
+      queuedHeadlessCommands.length = 0;
+      latestSceneSummary = null;
+      for (const ws of viewportClients) ws.close(1000, 'MCP disabled');
+    }
+    res.json({enabled:mcpEnabled});
+  });
+  app.use(['/mcp','/api/mcp/test-command','/api/mcp/token/rotate'], (_req, res, next) => {
+    if (!mcpEnabled) { res.status(503).json({error:'MCP is disabled in Easy 3D settings.'}); return; }
+    next();
+  });
+
   app.post('/mcp', async (req, res) => {
     if (!verifyMcpBearerAuth(req)) {
       res.status(401).json({
@@ -851,7 +860,7 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(__dirname, 'dist');
+    const distDir = path.resolve(process.env.EASY3D_WEB_ROOT || __dirname, 'dist');
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
       const indexPath = path.join(distDir, 'index.html');
@@ -871,7 +880,7 @@ async function startServer() {
 
   httpServer.on('upgrade', (req, socket, head) => {
     const urlPath = (req.url || '').split('?')[0];
-    if (urlPath !== '/ws/mcp-bridge') {
+    if (!mcpEnabled || urlPath !== '/ws/mcp-bridge') {
       socket.destroy();
       return;
     }
@@ -944,8 +953,13 @@ async function startServer() {
     });
   });
 
-  httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`Easy 3D Studio + MCP Server listening on http://0.0.0.0:${PORT} (MCP endpoint: /mcp)`);
+  httpServer.listen(PORT, '127.0.0.1', () => {
+    const address = httpServer.address();
+    if (process.env.EASY3D_DESKTOP === '1' && address && typeof address !== 'string') process.send?.({port: address.port});
+    if (process.argv.includes('--review') && PORT === 31859) {
+      void import('node:child_process').then(({execFile}) => execFile('rundll32.exe',['url.dll,FileProtocolHandler','http://127.0.0.1:31859/?review=plate']));
+    }
+    console.log(`Easy 3D Studio + MCP Server listening on http://127.0.0.1:${PORT} (MCP endpoint: /mcp)`);
   });
 }
 

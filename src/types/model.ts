@@ -48,6 +48,8 @@ export interface ScenePart {
   scale: [number, number, number];
   geometryData: SerializedGeometry;
   sourceKind: SourceKind;
+  /** Boolean operands in the result’s local coordinate frame. */
+  featureHistory?: { operation: BooleanOp; operands: ScenePart[] };
   metadata?: {
     isHollowed?: boolean;
     wallThicknessMm?: number;
@@ -165,6 +167,7 @@ export type DimensionAnchor = 'center' | 'top' | 'bottom' | 'left' | 'right' | '
 export type FaceSide = Exclude<DimensionAnchor, 'center'>;
 
 export interface AppSettings {
+  mcpEnabled: boolean;
   autosaveEnabled: boolean;
   autosaveDelaySec: number;
   undoLimit: number;

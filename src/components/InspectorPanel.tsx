@@ -1,3 +1,4 @@
+import { FeatureEditor } from './FeatureEditor';
 import React, { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import {
@@ -80,6 +81,7 @@ interface InspectorPanelProps {
   onUpdatePart: (id: string, patch: Partial<ScenePart>, recordHistory?: boolean) => void;
   dimAnchor: DimensionAnchor;
   onChangeDimAnchor: (anchor: DimensionAnchor) => void;
+  onRebuildFeature: (id:string,index:number,dims:[number,number,number])=>void;
   onResizePartDimensions: (id: string, nextDimsMm: [number, number, number], anchor?: DimensionAnchor) => void;
   onRunSplit: () => void;
   onRunHollow: (opts: {
@@ -145,6 +147,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   dimAnchor,
   onChangeDimAnchor,
   onResizePartDimensions,
+  onRebuildFeature,
   onRunSplit,
   onRunHollow,
   onRunEmboss,
@@ -231,9 +234,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   }
 
   const handleDimInput = (axis: 0 | 1 | 2, rawValue: number) => {
-    if (!primaryPart || !Number.isFinite(rawValue) || rawValue <= 0.01) return;
-    const targetMm = Math.max(0.5, fromDisplayUnit(rawValue, units));
-    const currentMm = Math.max(0.01, dimsMm[axis]);
+    if (!primaryPart || !Number.isFinite(rawValue) || rawValue <= 0) return;
+    const targetMm = fromDisplayUnit(rawValue, units);
+    const currentMm = dimsMm[axis];
+    if (currentMm <= 0) return;
     if (lockAspect) {
       const ratio = targetMm / currentMm;
       onResizePartDimensions(
@@ -251,7 +255,8 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   const nudgeDim = (axis: 0 | 1 | 2, deltaMm: number) => {
     if (!primaryPart) return;
     const next: [number, number, number] = [...dimsMm];
-    next[axis] = Math.max(1, dimsMm[axis] + deltaMm);
+    next[axis] = dimsMm[axis] + deltaMm;
+    if (next[axis] <= 0) return;
     onResizePartDimensions(primaryPart.id, next, dimAnchor);
   };
 
@@ -260,9 +265,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
     onResizePartDimensions(
       primaryPart.id,
       [
-        Math.max(1, dimsMm[0] * factor),
-        Math.max(1, dimsMm[1] * factor),
-        Math.max(1, dimsMm[2] * factor),
+        dimsMm[0] * factor,
+        dimsMm[1] * factor,
+        dimsMm[2] * factor,
       ],
       dimAnchor
     );
@@ -332,10 +337,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
     axisColor?: string;
     onCommit: (v: number) => void;
   }> = ({ label, value, step = 1, suffix, axisColor, onCommit }) => {
-    const decimals = units === 'in' && suffix !== '°' ? 3 : 2;
-    const [text, setText] = useState(value.toFixed(decimals));
+    const decimals = units === 'in' && suffix !== '°' ? 5 : 4;
+    const [text, setText] = useState(String(Number(value.toFixed(decimals)) || value));
     useEffect(() => {
-      setText(value.toFixed(decimals));
+      setText(String(Number(value.toFixed(decimals)) || value));
     }, [value, decimals]);
 
     return (
@@ -345,7 +350,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
           {label}
         </span>
         <div
-          className="flex items-center rounded-md border px-2 py-1"
+          className="flex items-center rounded-lg border px-2 py-1.5 transition-shadow focus-within:ring-2 focus-within:ring-[var(--e3d-accent)]"
           style={{
             backgroundColor: 'var(--e3d-surface-2)',
             borderColor: 'var(--e3d-border)',
@@ -353,18 +358,17 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         >
           <input
             type="number"
-            step={step}
+            step={suffix === '°' ? step : 'any'}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onBlur={() => {
               const num = parseFloat(text);
-              if (Number.isFinite(num)) onCommit(num);
-              else setText(value.toFixed(decimals));
+              setText(String(Number(value.toFixed(decimals)) || value));
+              if (Number.isFinite(num) && text !== String(Number(value.toFixed(decimals)) || value)) onCommit(num);
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
-                const num = parseFloat(text);
-                if (Number.isFinite(num)) onCommit(num);
+                e.preventDefault();
                 (e.target as HTMLInputElement).blur();
               }
             }}
@@ -547,6 +551,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 )}
 
                 {/* PRIMARY FUNCTION SECTION: RESIZE & DIMENSIONS (Top in Resize or Direct mode) */}
+                {primaryPart?.featureHistory && !primaryPart.locked && <FeatureEditor part={primaryPart} onApply={(index,dims)=>onRebuildFeature(primaryPart.id,index,dims)} />}
                 {(transformMode === 'scale' || transformMode === 'direct') && (
                   <div className="space-y-2.5 pt-2 border-t" style={{ borderColor: 'var(--e3d-border)' }}>
                     <div className="flex items-center justify-between">

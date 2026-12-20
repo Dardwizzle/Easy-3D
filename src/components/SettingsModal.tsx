@@ -1087,6 +1087,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               return (
                 <div className="space-y-4">
+                  <label className="flex items-center justify-between gap-4 rounded-lg border p-3" style={{borderColor:'var(--e3d-border)',backgroundColor:'var(--e3d-surface-2)'}}>
+                    <span><strong className="block text-sm">Enable MCP bridge</strong><span className="text-xs" style={{color:'var(--e3d-text-muted)'}}>Allow external AI tools to read and modify the current scene.</span></span>
+                    <input type="checkbox" role="switch" checked={settings.mcpEnabled} onChange={e=>onChangeSettings({...settings,mcpEnabled:e.target.checked})} className="h-5 w-5 shrink-0 cursor-pointer" />
+                  </label>
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1">
                       <h3 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--e3d-text-muted)' }}>

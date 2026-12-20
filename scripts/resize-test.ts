@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {createPrimitivePart,getPartWorldDimensions} from '../src/engine/geometryKernel';
+import {localResizeFactors} from '../src/engine/dimensionResize';
+const part={...createPrimitivePart('cube',0),scale:[2,1,0.5] as [number,number,number],rotation:[0,Math.PI/2,0] as [number,number,number]};
+const before=getPartWorldDimensions(part);
+const target:[number,number,number]=[before[0]*1.5,before[1],before[2]];
+const factors=localResizeFactors(part.rotation,[1.5,1,1])!;
+const after=getPartWorldDimensions({...part,scale:part.scale.map((v,i)=>v*factors[i]) as [number,number,number]});
+after.forEach((v,i)=>assert(Math.abs(v-target[i])<1e-5,JSON.stringify({before,after,target})));
+assert.equal(localResizeFactors([0,Math.PI/4,0],[2,1,1]),null);
+assert.deepEqual(localResizeFactors([0,Math.PI/4,0],[2,2,2]),[2,2,2]);
+console.log('Rotated resize and angled safeguards passed');
