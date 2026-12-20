@@ -182,6 +182,13 @@ export default function App() {
   const [isWindowMaximized, setIsWindowMaximized] = useState(true);
   const [pendingProjectAction, setPendingProjectAction] = useState<'new' | 'open' | 'close' | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [previousExitWasClean] = useState(() => {
+    try {
+      return localStorage.getItem('easy3d_clean_exit_v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [resizingSide, setResizingSide] = useState<'left' | 'right' | null>(null);
   const [theme, setTheme] = useState<ThemeConfig>(() => loadThemeConfig());
   const [toolbarVisibility, setToolbarVisibility] = useState<ToolbarVisibility>(() => loadToolbarConfig());
@@ -334,6 +341,15 @@ export default function App() {
   // ============================================================================
   useEffect(() => {
     let active = true;
+    try {
+      localStorage.removeItem('easy3d_clean_exit_v1');
+    } catch {
+      // Storage may be unavailable. Preserve recovery in that case.
+    }
+    if (previousExitWasClean) {
+      void clearAutosaveSnapshot();
+      return;
+    }
     loadAutosaveSnapshot().then((snap) => {
       if (active && snap && Array.isArray(snap.parts) && snap.parts.length > 0) {
         setRecoverySnapshot(snap);
@@ -342,7 +358,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [previousExitWasClean]);
 
   const buildSnapshot = useCallback(
     (overrideName?: string): ProjectSnapshot => ({
@@ -374,6 +390,10 @@ export default function App() {
 
   // Warn before accidentally closing or refreshing the browser tab when unsaved changes exist
   useEffect(() => {
+    const desktop = (window as Window & {
+      easy3dDesktop?: { setUnsavedChanges(dirty: boolean): void };
+    }).easy3dDesktop;
+    desktop?.setUnsavedChanges(hasUnsavedChanges && parts.length > 0);
     if (!hasUnsavedChanges || parts.length === 0) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();

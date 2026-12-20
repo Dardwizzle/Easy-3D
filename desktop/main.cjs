@@ -1,4 +1,4 @@
-const {app,BrowserWindow,dialog,shell}=require('electron');
+const {app,BrowserWindow,dialog,shell,ipcMain}=require('electron');
 const {spawn}=require('node:child_process');
 const path=require('node:path');
 const crypto=require('node:crypto');
@@ -12,9 +12,19 @@ app.whenReady().then(()=>{
  child=spawn(process.execPath,[path.join(base,'server.mjs')],{windowsHide:true,cwd:web,env:{...process.env,ELECTRON_RUN_AS_NODE:'1',NODE_ENV:'production',EASY3D_DESKTOP:'1',EASY3D_WEB_ROOT:web,PORT:'31860',MCP_AUTH_TOKEN:token},stdio:['ignore','pipe','pipe','ipc']});
  const timer=setTimeout(()=>{dialog.showErrorBox('Easy 3D Studio','The local modeling service did not start.');app.quit()},15000);
  child.on('message',msg=>{if(!msg||!Number.isInteger(msg.port))return;clearTimeout(timer);
- win=new BrowserWindow({width:1440,height:900,minWidth:800,minHeight:540,backgroundColor:'#191919',webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
- win.webContents.on('will-prevent-unload', event => {
-   const choice = dialog.showMessageBoxSync(win, {
+ win=new BrowserWindow({width:1440,height:900,minWidth:800,minHeight:540,backgroundColor:'#191919',webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,preload:path.join(__dirname,'preload.cjs')}});
+ let hasUnsavedChanges = false;
+ let closing = false;
+ const updateDirtyState = (event, dirty) => {
+   if (event.sender === win.webContents) hasUnsavedChanges = dirty === true;
+ };
+ ipcMain.on('easy3d:dirty-state', updateDirtyState);
+ win.on('closed', () => ipcMain.removeListener('easy3d:dirty-state', updateDirtyState));
+ win.on('close', async event => {
+   event.preventDefault();
+   if (closing) return;
+   closing = true;
+   const choice = hasUnsavedChanges ? dialog.showMessageBoxSync(win, {
      type: 'warning',
      title: 'Unsaved changes',
      message: 'Close without saving your changes?',
@@ -23,9 +33,23 @@ app.whenReady().then(()=>{
      defaultId: 0,
      cancelId: 0,
      noLink: true,
-   });
-   // Electron allows closing when this event's default behavior is prevented.
-   if (choice === 1) event.preventDefault();
+   }) : 1;
+   if (choice !== 1) {
+     closing = false;
+     return;
+   }
+   let closeTimer;
+   try {
+     await Promise.race([
+       win.webContents.executeJavaScript("localStorage.setItem('easy3d_clean_exit_v1', 'true')"),
+       new Promise(resolve => { closeTimer = setTimeout(resolve, 1500); }),
+     ]);
+   } catch {
+     // Keep recovery available if the renderer cannot record a clean exit.
+   } finally {
+     clearTimeout(closeTimer);
+   }
+   win.destroy();
  });
  win.webContents.setWindowOpenHandler(({url})=>{if(url.startsWith('https://'))void shell.openExternal(url);return {action:'deny'}});
  win.webContents.on('will-navigate',(e,url)=>{if(new URL(url).origin!== 'http://127.0.0.1:'+msg.port)e.preventDefault()});
@@ -38,6 +62,6 @@ app.whenReady().then(()=>{
  child.on('exit',()=>{clearTimeout(timer);if(!quitting){dialog.showErrorBox('Easy 3D Studio','The local modeling service stopped.');app.quit()}});
  child.on('error',e=>{clearTimeout(timer);dialog.showErrorBox('Easy 3D Studio',e.message);app.quit()});
 });
-app.on('before-quit',()=>{quitting=true;if(child)child.kill()});
+app.on('will-quit',()=>{quitting=true;if(child)child.kill()});
 app.on('window-all-closed',()=>app.quit());
 }

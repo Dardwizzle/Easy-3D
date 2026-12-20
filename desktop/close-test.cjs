@@ -8,27 +8,38 @@ const { test } = require('node:test');
 async function launchTestApp() {
   const app = new EventEmitter();
   const service = new EventEmitter();
+  const ipcMain = new EventEmitter();
   let window;
   let choice = 0;
   let prompts = 0;
   let serviceStopped = false;
+  let closed = false;
+  let cleanExitRecorded = false;
   app.requestSingleInstanceLock = () => true;
   app.whenReady = () => Promise.resolve();
-  app.quit = () => app.emit('before-quit');
+  app.quit = () => app.emit('will-quit');
   service.kill = () => { serviceStopped = true; };
 
-  class TestWindow {
+  class TestWindow extends EventEmitter {
     constructor() {
+      super();
       window = this;
       this.webContents = new EventEmitter();
       this.webContents.session = new EventEmitter();
       this.webContents.setWindowOpenHandler = () => {};
+      this.webContents.executeJavaScript = async () => { cleanExitRecorded = true; };
     }
     loadURL() { return Promise.resolve(); }
+    destroy() {
+      closed = true;
+      this.emit('closed');
+      app.emit('window-all-closed');
+    }
   }
 
   const electron = {
     app,
+    ipcMain,
     BrowserWindow: TestWindow,
     dialog: {
       showMessageBoxSync(_window, options) {
@@ -55,17 +66,14 @@ async function launchTestApp() {
   await Promise.resolve();
   service.emit('message', { port: 31860 });
   return {
-    close(dirty, response = 0) {
+    async close(dirty, response = 0) {
       choice = response;
-      let allowed = !dirty;
-      if (dirty) {
-        window.webContents.emit('will-prevent-unload', {
-          preventDefault() { allowed = true; },
-        });
-      }
-      if (allowed) app.emit('window-all-closed');
-      return allowed;
+      ipcMain.emit('easy3d:dirty-state', { sender: window.webContents }, dirty);
+      window.emit('close', { preventDefault() {} });
+      await new Promise(resolve => setImmediate(resolve));
+      return closed;
     },
+    get cleanExitRecorded() { return cleanExitRecorded; },
     get prompts() { return prompts; },
     get serviceStopped() { return serviceStopped; },
   };
@@ -73,16 +81,19 @@ async function launchTestApp() {
 
 test('a saved project closes and stops its local service without prompting', async () => {
   const app = await launchTestApp();
-  assert.equal(app.close(false), true);
+  assert.equal(await app.close(false), true);
+  assert.equal(app.cleanExitRecorded, true);
   assert.equal(app.prompts, 0);
   assert.equal(app.serviceStopped, true);
 });
 
 test('unsaved changes allow cancelling, then closing on a second attempt', async () => {
   const app = await launchTestApp();
-  assert.equal(app.close(true, 0), false);
+  assert.equal(await app.close(true, 0), false);
+  assert.equal(app.cleanExitRecorded, false);
   assert.equal(app.serviceStopped, false);
-  assert.equal(app.close(true, 1), true);
+  assert.equal(await app.close(true, 1), true);
+  assert.equal(app.cleanExitRecorded, true);
   assert.equal(app.serviceStopped, true);
   assert.equal(app.prompts, 2);
 });
