@@ -521,7 +521,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             )}
           </button>
         )}
-        <span className="save-time text-[11px] truncate" style={{ color: 'var(--e3d-text-muted)' }}>
+        <span role="status" className="save-time text-[11px] shrink-0 whitespace-nowrap" style={{ color: 'var(--e3d-text-muted)' }}>
           · {lastSavedText}
         </span>
       </div>

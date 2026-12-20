@@ -122,13 +122,12 @@ input[type="range"], input[type="checkbox"] { accent-color: var(--e3d-accent); }
 
 .easy-menu { container: menu / inline-size; }
 @container menu (width < 1440px) {
-  .project-title .save-time { display: none; }
+  .project-title { order: 3; flex-basis: 100%; padding-block: 2px; border-top: 1px solid var(--e3d-border); }
 }
 @container menu (width < 1280px) {
   .easy-menu > div:last-child > button[title^="Import"] { display: none; }
 }
 @container menu (width < 1180px) {
-  .project-title { order: 3; flex-basis: 100%; padding-block: 2px; border-top: 1px solid var(--e3d-border); }
   .easy-menu > div:last-child > button[title^="Save"] { display: none; }
 }
 @container menu (width < 1040px) {
