@@ -13,6 +13,20 @@ app.whenReady().then(()=>{
  const timer=setTimeout(()=>{dialog.showErrorBox('Easy 3D Studio','The local modeling service did not start.');app.quit()},15000);
  child.on('message',msg=>{if(!msg||!Number.isInteger(msg.port))return;clearTimeout(timer);
  win=new BrowserWindow({width:1440,height:900,minWidth:800,minHeight:540,backgroundColor:'#191919',webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
+ win.webContents.on('will-prevent-unload', event => {
+   const choice = dialog.showMessageBoxSync(win, {
+     type: 'warning',
+     title: 'Unsaved changes',
+     message: 'Close without saving your changes?',
+     detail: 'Choose Keep editing to return to your model and save your project.',
+     buttons: ['Keep editing', 'Close without saving'],
+     defaultId: 0,
+     cancelId: 0,
+     noLink: true,
+   });
+   // Electron allows closing when this event's default behavior is prevented.
+   if (choice === 1) event.preventDefault();
+ });
  win.webContents.setWindowOpenHandler(({url})=>{if(url.startsWith('https://'))void shell.openExternal(url);return {action:'deny'}});
  win.webContents.on('will-navigate',(e,url)=>{if(new URL(url).origin!== 'http://127.0.0.1:'+msg.port)e.preventDefault()});
  win.webContents.session.on('will-download',(_event,item)=>{
