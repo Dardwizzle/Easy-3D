@@ -128,7 +128,12 @@ input[type="range"], input[type="checkbox"] { accent-color: var(--e3d-accent); }
   margin-top: 6px;
   border-top: 1px solid var(--e3d-border);
 }
-.quick-toolbar > button > span:first-child > svg { width: 19px; height: 19px; }
+.project-title > button, .project-title > input { min-width: 0; }
+.project-title .save-time {
+  border-left: 1px solid var(--e3d-border);
+  padding-left: 10px;
+}
+.quick-toolbar > button > span:first-child > svg { width: 22px; height: 22px; }
 .recent-projects button > span:first-child { white-space: normal; overflow-wrap: anywhere; }
 .recent-projects button { gap: 8px; }
 @container menu (width < 1440px) {

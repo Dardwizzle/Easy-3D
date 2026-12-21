@@ -497,9 +497,9 @@ export const MenuBar: React.FC<MenuBarProps> = ({
         </nav>
       </div>
 
-      {/* Center: Inline Editable Project Name & Quiet Autosave Info */}
-      <div className="project-title flex flex-wrap justify-center items-center gap-2 min-w-0">
-        <div className="flex items-center gap-1 mr-auto" aria-label="History controls">
+      {/* Project status stays beside the history controls. */}
+      <div className="project-title flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-1 shrink-0" aria-label="History controls">
           <button type="button" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={() => run('edit:undo')}
             className="flex items-center gap-1 px-2 py-1 text-xs rounded border disabled:opacity-35 cursor-pointer"
             style={{ borderColor: 'var(--e3d-border)' }}><Undo2 className="w-3.5 h-3.5" />Undo</button>
@@ -542,7 +542,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             title={
               hasUnsavedChanges
                 ? 'Unsaved changes — click to rename or press Ctrl+S to save'
-                : 'Click to rename project'
+                : `Click to rename project: ${projectName}`
             }
           >
             <span className="truncate">{projectName}</span>
@@ -557,8 +557,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             )}
           </button>
         )}
-        <span role="status" className="save-time text-[11px] shrink-0 whitespace-nowrap" style={{ color: 'var(--e3d-text-muted)' }}>
-          · {lastSavedText}
+        <span role="status" className="save-time text-xs shrink-0 whitespace-nowrap" style={{ color: 'var(--e3d-text-muted)' }}>
+          {lastSavedText}
         </span>
       </div>
 

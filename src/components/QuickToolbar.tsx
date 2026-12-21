@@ -114,7 +114,7 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
       draggable={Boolean(draggablePrimitive)}
       onDragStart={draggablePrimitive ? (e) => startPrimitiveDrag(e, draggablePrimitive) : undefined}
       onClick={onClick}
-      className={`h-[40px] min-w-[38px] px-1 flex flex-col items-center justify-center gap-0.5 rounded-lg border transition-[transform,background-color,box-shadow] duration-150 whitespace-nowrap shrink-0 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer select-none ${
+      className={`h-[44px] min-w-[44px] px-1.5 flex flex-col items-center justify-center gap-0.5 rounded-lg border transition-[transform,background-color,box-shadow] duration-150 whitespace-nowrap shrink-0 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer select-none ${
         active
           ? 'translate-y-[1px]'
           : disabled
@@ -148,7 +148,7 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
     >
       <span className="flex items-center justify-center leading-none">{icon}</span>
       <span
-        className="text-[10px] leading-tight tracking-tight"
+        className="text-[11px] leading-tight tracking-tight"
         style={{
           fontWeight: active ? 700 : 500,
           color: active ? 'var(--e3d-accent-fg)' : 'var(--e3d-text-muted)',
@@ -160,7 +160,7 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
   );
 
   const Sep = () => (
-    <div className="h-8 w-px mx-1 shrink-0" style={{ backgroundColor: 'var(--e3d-border)' }} />
+    <div className="h-8 w-px mx-0.5 shrink-0" style={{ backgroundColor: 'var(--e3d-border)' }} />
   );
 
   const anyVisible = Object.values(visibility).some(Boolean);
@@ -168,7 +168,7 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
 
   return (
     <div
-      className="quick-toolbar h-[54px] px-2 flex items-center gap-1 border-b overflow-x-auto shrink-0 relative z-20"
+      className="quick-toolbar h-[58px] px-2 flex items-center gap-1 border-b overflow-x-auto shrink-0 relative z-20"
       style={{
         backgroundColor: 'var(--e3d-surface-2)',
         borderColor: 'var(--e3d-border)',

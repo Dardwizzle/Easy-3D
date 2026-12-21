@@ -10,6 +10,19 @@ On Windows with Node and npm installed, run npm ci, then npm run desktop:dev to 
 
 ## Validation and limitations
 
+### Ribbon layout
+
+Resize the desktop window by dragging its edges. The project name and autosave status stay beside Undo and Redo. At narrower widths, the tool ribbon scrolls horizontally.
+
+To check the layout at 800, 1024, 1280, 1440 and 1920 pixels, run
+
+```powershell
+npm run build
+node scripts/ribbon-layout-test.mjs
+```
+
+The check uses installed Microsoft Edge or Google Chrome in headless mode. Set `CHROMIUM_PATH` to the browser executable if it is installed elsewhere.
+
 The TypeScript check, frontend build, bundled local service HTTP test, MCP geometry test and OBJ/STL/3MF dimensional roundtrip tests passed. The Windows unpacked directory was generated. The NSIS installer build failed at the installer compiler stage in the restricted environment. Native window launch, installation, file dialogs, GPU rendering and restart persistence still require a real Windows desktop smoke test.
 
 ## Modeling priorities
