@@ -1,4 +1,4 @@
-# Easy 3D | Local review
+# Easy 3D Studio| Local review
 
 ## Verified
 - The desktop launcher opened the starter scene. The local MCP adapter read the live viewport, added an orange 40 × 4 × 24 mm plate and a 6 mm cylinder, cut the bore and read back the resulting solid alongside the three original shapes. A separate geometry test checked the center ray passed through and the adjacent material remained solid.
