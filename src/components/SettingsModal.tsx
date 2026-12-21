@@ -43,6 +43,8 @@ interface SettingsModalProps {
   initialTab?: SettingsTab;
   onClose: () => void;
   settings: AppSettings;
+  mcpApplyError: string | null;
+  onRetryMcp: () => void;
   onChangeSettings: (next: AppSettings) => void;
   units: Units;
   onChangeUnits: (u: Units) => void;
@@ -92,6 +94,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   initialTab = 'general',
   onClose,
   settings,
+  mcpApplyError,
+  onRetryMcp,
   onChangeSettings,
   units,
   onChangeUnits,
@@ -131,8 +135,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [mcpTestResult, setMcpTestResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [rotatingToken, setRotatingToken] = useState(false);
 
-  const fetchMcpStatus = useCallback(async () => {
-    setMcpLoading(true);
+  const fetchMcpStatus = useCallback(async (quiet = false) => {
+    if (!quiet) setMcpLoading(true);
     setMcpError(null);
     try {
       const resp = await fetch('/api/mcp/status', { cache: 'no-store' });
@@ -144,7 +148,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     } catch (err) {
       setMcpError(err instanceof Error ? err.message : 'Unable to reach Easy 3D MCP server.');
     } finally {
-      setMcpLoading(false);
+      if (!quiet) setMcpLoading(false);
     }
   }, []);
 
@@ -154,8 +158,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   useEffect(() => {
     if (!open || tab !== 'mcp') return;
-    fetchMcpStatus();
-  }, [open, tab, fetchMcpStatus]);
+    setMcpStatus(null);
+    setMcpTestResult(null);
+    if (!settings.mcpEnabled) return;
+    void fetchMcpStatus();
+    const timer = window.setInterval(() => void fetchMcpStatus(true), 2000);
+    return () => window.clearInterval(timer);
+  }, [open, tab, settings.mcpEnabled, fetchMcpStatus]);
 
   useEffect(() => {
     if (!open) return;
@@ -1080,7 +1089,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {/* MCP AGENT BRIDGE */}
             {tab === 'mcp' && (() => {
               const snippet = getMcpClientSnippet();
-              const connectedCount = mcpStatus?.viewportClientsConnected ?? 0;
+              const connectedCount = settings.mcpEnabled && mcpStatus?.enabled
+                ? mcpStatus.viewportClientsConnected : 0;
               const maskedToken = mcpStatus?.authToken
                 ? `${mcpStatus.authToken.slice(0, 6)}${'•'.repeat(24)}${mcpStatus.authToken.slice(-4)}`
                 : 'Loading...';
@@ -1091,6 +1101,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <span><strong className="block text-sm">Enable MCP bridge</strong><span className="text-xs" style={{color:'var(--e3d-text-muted)'}}>Allow external AI tools to read and modify the current scene.</span></span>
                     <input type="checkbox" role="switch" checked={settings.mcpEnabled} onChange={e=>onChangeSettings({...settings,mcpEnabled:e.target.checked})} className="h-5 w-5 shrink-0 cursor-pointer" />
                   </label>
+                  {mcpApplyError && (
+                    <div role="alert" className="flex items-center gap-2 text-xs" style={{ color: '#ef4444' }}>
+                      {mcpApplyError}
+                      <button type="button" onClick={onRetryMcp} className="underline cursor-pointer">Retry</button>
+                    </div>
+                  )}
+                  {settings.mcpEnabled && <fieldset data-mcp-controls className="space-y-4 min-w-0">
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1">
                       <h3 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--e3d-text-muted)' }}>
@@ -1137,7 +1154,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={fetchMcpStatus}
+                        onClick={() => void fetchMcpStatus()}
                         disabled={mcpLoading}
                         className="px-2.5 py-1.5 rounded-md border text-xs font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                         style={{
@@ -1175,19 +1192,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }}
                   >
                     <div className="space-y-0.5">
-                      <div className="flex items-center gap-2 text-xs font-semibold">
+                      <div role="status" className="flex items-center gap-2 text-xs font-semibold">
                         <span
                           className="w-2 h-2 rounded-full inline-block"
                           style={{
-                            backgroundColor: connectedCount > 0 ? '#22c55e' : '#f59e0b',
+                            backgroundColor: !settings.mcpEnabled ? '#808080' : connectedCount > 0 ? '#22c55e' : '#f59e0b',
                           }}
                         />
-                        {connectedCount > 0
+                        {!settings.mcpEnabled ? 'MCP bridge is off' : connectedCount > 0
                           ? `Live Viewport Bridge Ready (${connectedCount} active tab${connectedCount > 1 ? 's' : ''})`
                           : 'Waiting for Live Viewport Bridge...'}
                       </div>
                       <p className="text-[11px]" style={{ color: 'var(--e3d-text-muted)' }}>
-                        Protocol: MCP Streamable HTTP · Protected by Bearer token ({mcpStatus?.tokenSource === 'env' ? 'from MCP_AUTH_TOKEN env' : 'session token'})
+                        {!settings.mcpEnabled
+                          ? 'Turn on the bridge to enable connection controls and the live test.'
+                          : connectedCount === 0
+                          ? 'Waiting for the local viewport to connect.'
+                          : 'The viewport is connected. The live test adds a sample block to the current project.'}
                       </p>
                     </div>
 
@@ -1439,6 +1460,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       ))}
                     </div>
                   </div>
+                  </fieldset>}
                 </div>
               );
             })()}

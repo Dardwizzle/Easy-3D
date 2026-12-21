@@ -1537,18 +1537,26 @@ export default function App() {
   }, []);
 
   const [mcpReady, setMcpReady] = useState(false);
+  const [mcpApplyError, setMcpApplyError] = useState<string | null>(null);
+  const [mcpApplyAttempt, setMcpApplyAttempt] = useState(0);
   useEffect(() => {
     let cancelled = false;
     setMcpReady(false);
+    setMcpApplyError(null);
     fetch('/api/mcp/enabled', {
       method:'POST', headers:{'Content-Type':'application/json','X-Requested-With':'Easy3D-Studio'},
       body:JSON.stringify({enabled:appSettings.mcpEnabled})
     }).then(async response => {
       if (!response.ok) throw Error('MCP setting could not be applied.');
       if (!cancelled) setMcpReady(appSettings.mcpEnabled);
-    }).catch(() => { if (!cancelled) setMcpReady(false); });
+    }).catch(() => {
+      if (!cancelled) {
+        setMcpReady(false);
+        setMcpApplyError('Could not apply the MCP setting to the local service.');
+      }
+    });
     return () => { cancelled = true; };
-  }, [appSettings.mcpEnabled]);
+  }, [appSettings.mcpEnabled, mcpApplyAttempt]);
 
   useEffect(() => {
     if (!mcpReady) return;
@@ -2306,6 +2314,8 @@ export default function App() {
         initialTab={settingsInitialTab}
         onClose={() => setSettingsModalOpen(false)}
         settings={appSettings}
+        mcpApplyError={mcpApplyError}
+        onRetryMcp={() => setMcpApplyAttempt(n => n + 1)}
         onChangeSettings={setAppSettings}
         units={units}
         onChangeUnits={setUnits}

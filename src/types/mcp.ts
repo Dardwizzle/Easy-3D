@@ -177,6 +177,7 @@ export interface McpSceneSyncMessage {
 }
 
 export interface McpBridgeStatusResponse {
+  enabled: boolean;
   mcpEndpointUrl: string;
   authToken: string;
   tokenSource: 'env' | 'ephemeral';

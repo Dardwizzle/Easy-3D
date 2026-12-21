@@ -723,6 +723,7 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-store');
     const baseUrl = resolvePublicBaseUrl(req);
     const payload: McpBridgeStatusResponse = {
+      enabled: mcpEnabled,
       mcpEndpointUrl: `${baseUrl}/mcp`,
       authToken: activeAuthToken,
       tokenSource,
