@@ -76,11 +76,27 @@ try {
   assert.equal(current.testDisabled, true);
   await evaluate("document.querySelector('[role=switch]').click()");
   await waitFor(async () => { current = await state(); return current.checked && current.ready && !current.testDisabled; });
+  for (const [label, marker] of [
+    ['Codex', '[mcp_servers.easy-3d-studio]'],
+    ['Claude Code', 'claude mcp add'],
+    ['Claude Desktop', 'mcp-remote'],
+    ['Antigravity', 'serverUrl'],
+    ['Cursor', '"url"'],
+    ['Gemini CLI', 'httpUrl'],
+    ['cURL', 'tools/list'],
+  ]) {
+    assert.equal(await clickText(label), true, label);
+    await waitFor(() => evaluate("document.querySelector('[data-mcp-controls] pre')?.textContent.includes(" + JSON.stringify(marker) + ")"));
+  }
+  for (const label of ['ChatGPT web', 'Claude web', 'Gemini chat']) {
+    assert.equal(await clickText(label), true, label);
+    await waitFor(() => evaluate("[...document.querySelectorAll('button[aria-pressed=true]')].some(el => el.textContent.trim() === " + JSON.stringify(label) + ")"));
+  }
   await clickText('Run Live MCP Test');
   await waitFor(() => evaluate("document.body.innerText.includes('Live MCP bridge verified:')"));
   await evaluate("document.querySelector('[role=switch]').click()");
   await waitFor(async () => { current = await state(); return !current.checked && !current.controlsVisible && current.testDisabled; });
-  console.log('MCP UI: off, connected, live geometry test, and off again passed');
+  console.log('MCP UI: client configurations, chat guidance, connection, live geometry, and off state passed');
 } finally {
   socket?.close();
   browser.kill();

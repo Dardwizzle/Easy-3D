@@ -16,6 +16,7 @@ async function launchTestApp() {
   let closed = false;
   let cleanExitRecorded = false;
   app.requestSingleInstanceLock = () => true;
+  app.getPath = () => 'test-user-data';
   app.whenReady = () => Promise.resolve();
   app.quit = () => app.emit('will-quit');
   service.kill = () => { serviceStopped = true; };
@@ -58,6 +59,7 @@ async function launchTestApp() {
     require(name) {
       if (name === 'electron') return electron;
       if (name === 'node:child_process') return { spawn: () => service };
+      if (name === './mcp-token.cjs') return { loadDesktopMcpToken: () => ({ token: 'test-token', persistent: true }) };
       return require(name);
     },
     __dirname,

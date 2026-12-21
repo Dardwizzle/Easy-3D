@@ -1,16 +1,18 @@
-const {app,BrowserWindow,dialog,shell,ipcMain,Menu}=require('electron');
+const {app,BrowserWindow,dialog,shell,ipcMain,Menu,safeStorage}=require('electron');
 const {spawn}=require('node:child_process');
 const path=require('node:path');
-const crypto=require('node:crypto');
+const {loadDesktopMcpToken}=require('./mcp-token.cjs');
 let child,win,quitting=false;
-const token=crypto.randomBytes(24).toString('hex');
 if(!app.requestSingleInstanceLock()){app.quit()}else{
 app.on('second-instance',()=>{if(win){if(win.isMinimized())win.restore();win.focus()}});
 app.whenReady().then(()=>{
  Menu.setApplicationMenu(null);
+ const configuredToken=process.env.MCP_AUTH_TOKEN?.trim();
+ const desktopToken=configuredToken ? null : loadDesktopMcpToken(safeStorage,app.getPath('userData'));
+ const token=configuredToken || desktopToken.token;
  const base=app.isPackaged?path.join(process.resourcesPath,'service'):path.join(__dirname,'..','desktop-build');
  const web=app.isPackaged?base:path.join(__dirname,'..');
- child=spawn(process.execPath,[path.join(base,'server.mjs')],{windowsHide:true,cwd:web,env:{...process.env,ELECTRON_RUN_AS_NODE:'1',NODE_ENV:'production',EASY3D_DESKTOP:'1',EASY3D_WEB_ROOT:web,PORT:'31860',MCP_AUTH_TOKEN:token},stdio:['ignore','pipe','pipe','ipc']});
+ child=spawn(process.execPath,[path.join(base,'server.mjs')],{windowsHide:true,cwd:web,env:{...process.env,ELECTRON_RUN_AS_NODE:'1',NODE_ENV:'production',EASY3D_DESKTOP:'1',EASY3D_WEB_ROOT:web,PORT:'31860',MCP_AUTH_TOKEN:token,EASY3D_TOKEN_SOURCE:configuredToken?'env':desktopToken.persistent?'desktop':'session'},stdio:['ignore','pipe','pipe','ipc']});
  const timer=setTimeout(()=>{dialog.showErrorBox('Easy 3D Studio','The local modeling service did not start.');app.quit()},15000);
  child.on('message',msg=>{if(!msg||!Number.isInteger(msg.port))return;clearTimeout(timer);
  win=new BrowserWindow({title:'Easy 3D Studio',icon:path.join(web,'dist','app-icon.ico'),width:1440,height:900,minWidth:800,minHeight:540,backgroundColor:'#191919',webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,preload:path.join(__dirname,'preload.cjs')}});

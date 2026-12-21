@@ -29,7 +29,10 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 // ============================================================================
 const envToken = process.env.MCP_AUTH_TOKEN?.trim() || '';
 let activeAuthToken = envToken || crypto.randomBytes(24).toString('hex');
-const tokenSource: 'env' | 'ephemeral' = envToken ? 'env' : 'ephemeral';
+const tokenSource: 'env' | 'ephemeral' | 'desktop' | 'session' =
+  envToken && process.env.EASY3D_DESKTOP === '1' && process.env.EASY3D_TOKEN_SOURCE === 'desktop' ? 'desktop'
+  : envToken && process.env.EASY3D_DESKTOP === '1' && process.env.EASY3D_TOKEN_SOURCE === 'session' ? 'session'
+  : envToken ? 'env' : 'ephemeral';
 
 function timingSafeTokenEquals(provided: string, expected: string): boolean {
   const a = Buffer.from(provided, 'utf8');
@@ -740,7 +743,7 @@ async function startServer() {
       return;
     }
     res.setHeader('Cache-Control', 'no-store');
-    if (tokenSource === 'env') {
+    if (tokenSource !== 'ephemeral') {
       res.status(409).json({
         error: 'Token is locked by the MCP_AUTH_TOKEN environment variable. Update it in Secrets to rotate.',
       });

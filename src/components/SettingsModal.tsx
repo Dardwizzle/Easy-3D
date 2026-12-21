@@ -35,6 +35,10 @@ import type { McpBridgeStatusResponse } from '../types/mcp';
 import type { HelpGuideId } from '../data/helpGuides';
 import { DEFAULT_APP_SETTINGS, DEFAULT_LIGHT_THEME, DEFAULT_THEME } from '../engine/storage';
 import { downloadSupportDoc } from '../engine/fileIO';
+import {
+  CHAT_MCP_SERVICES, LOCAL_MCP_CLIENTS, getLocalMcpSetup,
+  type ChatMcpService, type LocalMcpClient,
+} from '../engine/mcpClientSetup';
 
 export type SettingsTab = 'general' | 'printer' | 'viewport' | 'appearance' | 'shortcuts' | 'mcp';
 
@@ -129,7 +133,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [mcpLoading, setMcpLoading] = useState(false);
   const [mcpError, setMcpError] = useState<string | null>(null);
   const [showToken, setShowToken] = useState(false);
-  const [mcpClientTab, setMcpClientTab] = useState<'gemini' | 'claude' | 'cursor' | 'curl'>('gemini');
+  const [mcpClientTab, setMcpClientTab] = useState<LocalMcpClient>('codex');
+  const [mcpChatTab, setMcpChatTab] = useState<ChatMcpService>('chatgpt-chat');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [mcpTesting, setMcpTesting] = useState(false);
   const [mcpTestResult, setMcpTestResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -238,76 +243,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     } finally {
       setMcpTesting(false);
     }
-  };
-
-  const getMcpClientSnippet = (): { filename: string; code: string } => {
-    const endpoint = mcpStatus?.mcpEndpointUrl || `${window.location.origin}/mcp`;
-    const token = mcpStatus?.authToken || '<YOUR_MCP_TOKEN>';
-    if (mcpClientTab === 'gemini') {
-      return {
-        filename: '~/.gemini/settings.json (Gemini CLI)',
-        code: JSON.stringify(
-          {
-            mcpServers: {
-              'easy-3d': {
-                httpUrl: endpoint,
-                headers: {
-                  Authorization: `Bearer ${token}`,
-                },
-              },
-            },
-          },
-          null,
-          2
-        ),
-      };
-    }
-    if (mcpClientTab === 'claude') {
-      return {
-        filename: 'claude_desktop_config.json (Claude Desktop via mcp-remote)',
-        code: JSON.stringify(
-          {
-            mcpServers: {
-              'easy-3d': {
-                command: 'npx',
-                args: [
-                  '-y',
-                  'mcp-remote',
-                  endpoint,
-                  '--header',
-                  `Authorization: Bearer ${token}`,
-                ],
-              },
-            },
-          },
-          null,
-          2
-        ),
-      };
-    }
-    if (mcpClientTab === 'cursor') {
-      return {
-        filename: '.cursor/mcp.json (Cursor / Windsurf / Streamable HTTP)',
-        code: JSON.stringify(
-          {
-            mcpServers: {
-              'easy-3d': {
-                url: endpoint,
-                headers: {
-                  Authorization: `Bearer ${token}`,
-                },
-              },
-            },
-          },
-          null,
-          2
-        ),
-      };
-    }
-    return {
-      filename: 'Streamable HTTP JSON-RPC (cURL quick test)',
-      code: `curl -X POST "${endpoint}" \\\n  -H "Content-Type: application/json" \\\n  -H "Accept: application/json, text/event-stream" \\\n  -H "Authorization: Bearer ${token}" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`,
-    };
   };
 
   const tabs: Array<{ id: SettingsTab; label: string; icon: React.ReactNode }> = [
@@ -1088,7 +1023,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             {/* MCP AGENT BRIDGE */}
             {tab === 'mcp' && (() => {
-              const snippet = getMcpClientSnippet();
+              const snippet = getLocalMcpSetup(mcpClientTab, mcpStatus?.mcpEndpointUrl || window.location.origin + '/mcp', mcpStatus?.authToken || '<YOUR_MCP_TOKEN>', /Win/i.test(navigator.platform));
+              const chatService = CHAT_MCP_SERVICES.find(service => service.id === mcpChatTab)!;
               const connectedCount = settings.mcpEnabled && mcpStatus?.enabled
                 ? mcpStatus.viewportClientsConnected : 0;
               const maskedToken = mcpStatus?.authToken
@@ -1290,9 +1226,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-medium">Bearer Auth Token</span>
                         <span className="text-[11px]" style={{ color: 'var(--e3d-text-muted)' }}>
-                          {mcpStatus?.tokenSource === 'env'
-                            ? 'Managed by MCP_AUTH_TOKEN secret'
-                            : 'Set MCP_AUTH_TOKEN in Secrets for a persistent key'}
+                          {mcpStatus?.tokenSource === 'desktop' ? 'Stored securely on this computer'
+                            : mcpStatus?.tokenSource === 'env' ? 'Managed by MCP_AUTH_TOKEN'
+                            : mcpStatus?.tokenSource === 'session' ? 'Session token · reconnect after restarting Studio'
+                            : 'Session token · configure MCP_AUTH_TOKEN for persistence'}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -1334,7 +1271,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           {copiedKey === 'token' ? <Check className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5" />}
                           {copiedKey === 'token' ? 'Copied' : 'Copy'}
                         </button>
-                        {mcpStatus?.tokenSource !== 'env' && (
+                        {mcpStatus?.tokenSource === 'ephemeral' && (
                           <button
                             type="button"
                             disabled={rotatingToken}
@@ -1356,18 +1293,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                   {/* Client Configuration Snippets */}
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium">Agent Configuration Snippet</span>
-                      <div className="flex items-center gap-1">
-                        {([
-                          { id: 'gemini', label: 'Gemini CLI' },
-                          { id: 'claude', label: 'Claude Desktop' },
-                          { id: 'cursor', label: 'Cursor' },
-                          { id: 'curl', label: 'cURL' },
-                        ] as const).map((client) => (
+                    <div className="space-y-1.5">
+                      <span className="text-xs font-semibold">Local AI clients</span>
+                      <div className="flex flex-wrap items-center gap-1">
+                        {LOCAL_MCP_CLIENTS.map((client) => (
                           <button
                             key={client.id}
                             type="button"
+                            aria-pressed={mcpClientTab === client.id}
                             onClick={() => setMcpClientTab(client.id)}
                             className="px-2 py-1 rounded text-[11px] font-medium border cursor-pointer"
                             style={{
@@ -1384,6 +1317,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         ))}
                       </div>
                     </div>
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--e3d-text-muted)' }}>
+                      {snippet.instructions}
+                    </p>
 
                     <div
                       className="rounded-lg border overflow-hidden"
@@ -1403,6 +1339,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         <span className="font-mono truncate">{snippet.filename}</span>
                         <button
                           type="button"
+                          disabled={!mcpStatus?.authToken}
                           onClick={() => copyText('snippet', snippet.code)}
                           className="flex items-center gap-1 font-medium cursor-pointer shrink-0 ml-2"
                           style={{ color: 'var(--e3d-accent)' }}
@@ -1427,6 +1364,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         {snippet.code}
                       </pre>
                     </div>
+                  </div>
+
+                  <div className="space-y-2 rounded-lg border p-3" style={{ borderColor: 'var(--e3d-border)' }}>
+                    <span className="text-xs font-semibold">Chat services</span>
+                    <div className="flex flex-wrap gap-1">
+                      {CHAT_MCP_SERVICES.map(service => (
+                        <button key={service.id} type="button" aria-pressed={mcpChatTab === service.id}
+                          onClick={() => setMcpChatTab(service.id)}
+                          className="px-2 py-1 rounded text-[11px] font-medium border cursor-pointer"
+                          style={{ borderColor: 'var(--e3d-border)', backgroundColor: mcpChatTab === service.id ? 'var(--e3d-surface-hover)' : 'var(--e3d-surface-2)', color: 'var(--e3d-text)' }}>
+                          {service.label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--e3d-text-muted)' }}>{chatService.text}</p>
+                    <a href={chatService.url} target="_blank" rel="noreferrer" className="text-xs underline"
+                      style={{ color: 'var(--e3d-accent)' }}>Connection guide</a>
                   </div>
 
                   {/* Available 3D Modeling Tools Catalog */}

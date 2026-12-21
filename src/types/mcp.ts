@@ -180,7 +180,7 @@ export interface McpBridgeStatusResponse {
   enabled: boolean;
   mcpEndpointUrl: string;
   authToken: string;
-  tokenSource: 'env' | 'ephemeral';
+  tokenSource: 'env' | 'ephemeral' | 'desktop' | 'session';
   viewportClientsConnected: number;
   tools: Array<{ name: string; description: string }>;
   lastAgentActivityAt: number | null;

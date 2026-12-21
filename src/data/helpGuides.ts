@@ -270,7 +270,7 @@ export const HELP_GUIDES: Record<HelpGuideId, HelpGuideDocument> = {
           {
             type: 'tip',
             title: 'Persisting a Custom Token Across Restarts',
-            text: 'By default, Easy 3D Studio generates a fresh secure token each time the server starts. For a permanent token that does not change between restarts, set MCP_AUTH_TOKEN=your-strong-secret in your local .env file and restart Easy 3D Studio.',
+            text: 'The Windows desktop app stores its MCP token using the operating system’s credential protection when available. If it reports a session token, reconnect after restarting. For a development server, set MCP_AUTH_TOKEN in your private .env file to keep a persistent token.',
           },
         ],
       },
@@ -421,7 +421,7 @@ http_headers = { "Authorization" = "Bearer YOUR_MCP_TOKEN_HERE" }`,
             items: [
               '401 Unauthorized: Confirm your Authorization header starts with "Bearer " (including the space) and matches the active token in Settings → MCP Agent Bridge.',
               'Command Queued / No Live Tab: Keep at least one Easy 3D Studio browser tab open so the WebSocket bridge executes commands live.',
-              'Token Rotated After Restart: If you did not configure MCP_AUTH_TOKEN in .env, copy the new token from Settings after restarting the server.',
+              'Token Changed After Restart: If Settings reports a session token, copy the new token after restarting. The Windows desktop app normally stores its token securely on this computer.',
               'Never Share Public Tokens: If a token is ever pasted into a screenshot or public log, click Regenerate Token immediately inside Settings → MCP Agent Bridge.',
             ],
           },
