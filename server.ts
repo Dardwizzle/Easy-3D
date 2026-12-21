@@ -91,6 +91,14 @@ interface PendingCommand {
 
 const viewportClients = new Set<WebSocket>();
 const pendingCommands = new Map<string, PendingCommand>();
+const modelingSessions = new Map<WebSocket, NodeJS.Timeout>();
+function setModelingSession(client: WebSocket, active: boolean) {
+  const previous = modelingSessions.get(client);
+  if (previous) clearTimeout(previous);
+  modelingSessions.delete(client);
+  if (active) modelingSessions.set(client, setTimeout(() => setModelingSession(client, false), 90000));
+  if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify({ kind: 'mcp:activity', active }));
+}
 const queuedHeadlessCommands: McpCommandRequestMessage[] = [];
 let latestSceneSummary: McpSceneSummary | null = null;
 let lastAgentActivityAt: number | null = null;
@@ -121,6 +129,7 @@ function sendCommandToViewport(
       message:'Open an enabled Easy 3D viewport before sending commands.'
     });
   }
+  if (modelingSessions.has(client)) setModelingSession(client, true);
 
   return new Promise<McpCommandResponseMessage>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -144,6 +153,8 @@ function sendCommandToViewport(
 // Tool Catalog Metadata (Displayed in Edit > Settings > MCP Agent Bridge)
 // ============================================================================
 const MCP_TOOL_CATALOG: Array<{ name: string; description: string }> = [
+  { name: 'begin_modeling_session', description: 'Lock manual controls while an AI builds a model.' },
+  { name: 'finish_modeling_session', description: 'Unlock manual controls when the AI finishes.' },
   { name: 'get_scene_info', description: 'Inspect current project, units, build plate, and all 3D parts with exact mm bounds.' },
   { name: 'clear_scene', description: 'Clear the build plate to start a fresh 3D model.' },
   { name: 'add_primitive', description: 'Add a cube, sphere, cylinder, cone, torus, prism, pyramid, wedge, tube, capsule, or gear with exact mm dimensions.' },
@@ -235,7 +246,19 @@ function createEasy3DMcpServer(): McpServer {
   const server = new McpServer({
     name: 'easy-3d-modeling-studio',
     version: '1.0.0',
+  }, {
+    instructions: 'For a model requiring multiple edits, call begin_modeling_session before editing and finish_modeling_session when finished, including on errors. This locks manual Studio controls during the session. Sessions expire after 90 seconds without edits.',
   });
+  for (const [name, active] of [['begin_modeling_session', true], ['finish_modeling_session', false]] as const) {
+    server.registerTool(name, { description: active
+      ? 'Lock manual Studio controls while you create a model. Always finish the session afterward.'
+      : 'Unlock manual Studio controls after completing or abandoning a model.' }, async () => {
+      const client = getPrimaryViewportClient();
+      if (!client) return { isError: true, content: [{ type: 'text', text: 'No live viewport connected.' }] };
+      setModelingSession(client, active);
+      return { content: [{ type: 'text', text: active ? 'Modeling session started.' : 'Modeling session finished.' }] };
+    });
+  }
 
   // Resource 1: Live scene state
   server.registerResource(
@@ -949,6 +972,9 @@ async function startServer() {
     });
 
     ws.on('close', () => {
+      const session = modelingSessions.get(ws);
+      if (session) clearTimeout(session);
+      modelingSessions.delete(ws);
       viewportClients.delete(ws);
     });
 

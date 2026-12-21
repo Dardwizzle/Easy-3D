@@ -31,7 +31,6 @@ import {
   applyDetailOperation,
   applyEmbossOperation,
   createPrimitivePart,
-  createStarterSceneParts,
   dropPartToGround,
   EmbossFace,
   generateId,
@@ -118,12 +117,22 @@ export default function App() {
   const [appSettings, setAppSettings] = useState<AppSettings>(() => loadAppSettings());
 
   // Core Scene State
-  const [projectName, setProjectName] = useState(() =>
-    loadAppSettings().startupScene === 'empty' ? 'Untitled Model' : 'Starter Assembly'
-  );
-  const [parts, setParts] = useState<ScenePart[]>(() =>
-    loadAppSettings().startupScene === 'empty' ? [] : createStarterSceneParts()
-  );
+  const [projectName, setProjectName] = useState('Untitled Model');
+  const [parts, setParts] = useState<ScenePart[]>([]);
+  const [aiBusy, setAiBusy] = useState(false);
+  const aiPending = useRef(0);
+  const aiSession = useRef(false);
+  const aiUnlockTimer = useRef<number | null>(null);
+  useEffect(() => {
+    if (!aiBusy) return;
+    const block = (event: KeyboardEvent) => { event.preventDefault(); event.stopImmediatePropagation(); };
+    window.addEventListener('keydown', block, true);
+    window.addEventListener('keyup', block, true);
+    return () => {
+      window.removeEventListener('keydown', block, true);
+      window.removeEventListener('keyup', block, true);
+    };
+  }, [aiBusy]);
   const [groups, setGroups] = useState<PartGroup[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>(() => []);
   const [selectedEdges, setSelectedEdges] = useState<SelectableEdge[]>([]);
@@ -1597,11 +1606,17 @@ export default function App() {
         }, 25000);
       };
 
-      ws.onmessage = (ev) => {
-        let parsed: McpCommandRequestMessage | { kind: string };
+      ws.onmessage = async (ev) => {
+        let parsed: McpCommandRequestMessage | { kind: string; active?: boolean };
         try {
-          parsed = JSON.parse(String(ev.data)) as McpCommandRequestMessage | { kind: string };
+          parsed = JSON.parse(String(ev.data)) as McpCommandRequestMessage | { kind: string; active?: boolean };
         } catch {
+          return;
+        }
+        if (parsed.kind === 'mcp:activity') {
+          aiSession.current = 'active' in parsed && parsed.active === true;
+          if (aiUnlockTimer.current !== null) window.clearTimeout(aiUnlockTimer.current);
+          setAiBusy(aiSession.current || aiPending.current > 0);
           return;
         }
         if (parsed.kind !== 'mcp:command') return;
@@ -1612,6 +1627,11 @@ export default function App() {
         // Idempotency guard against duplicate command delivery
         if (processedRequestIds.has(cmd.requestId)) return;
         processedRequestIds.add(cmd.requestId);
+        aiPending.current++;
+        if (aiUnlockTimer.current !== null) window.clearTimeout(aiUnlockTimer.current);
+        setAiBusy(true);
+        // Let the overlay paint before a potentially expensive geometry operation.
+        await new Promise<void>(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
         if (processedRequestIds.size > 200) {
           const oldest = processedRequestIds.values().next().value;
           if (oldest) processedRequestIds.delete(oldest);
@@ -1688,9 +1708,16 @@ export default function App() {
             // Ignore send failure on closing socket
           }
         }
+        aiPending.current--;
+        if (aiPending.current === 0 && !aiSession.current) {
+          aiUnlockTimer.current = window.setTimeout(() => setAiBusy(false), 1500);
+        }
       };
 
       ws.onclose = () => {
+        aiSession.current = false;
+        if (aiUnlockTimer.current !== null) window.clearTimeout(aiUnlockTimer.current);
+        setAiBusy(false);
         if (pingTimer) {
           window.clearInterval(pingTimer);
           pingTimer = null;
@@ -1830,7 +1857,9 @@ export default function App() {
   }
 
   return (
+    <>
     <div
+      inert={aiBusy}
       className={`h-screen w-screen flex flex-col overflow-hidden ${isWindowMaximized ? '' : 'p-4'}`}
       style={{
         backgroundColor: isWindowMaximized ? 'var(--e3d-bg)' : 'rgba(6, 8, 12, 0.92)',
@@ -2520,5 +2549,13 @@ export default function App() {
         </div>
       )}
     </div>
+    {aiBusy && <div role="alert" aria-live="assertive" className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/65">
+      <div className="rounded-xl border px-8 py-6 text-center shadow-2xl" style={{ background: 'var(--e3d-surface)', borderColor: 'var(--e3d-border)' }}>
+        <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-4 border-t-transparent" style={{ borderColor: 'var(--e3d-accent)', borderTopColor: 'transparent' }} />
+        <strong className="block text-lg">AI Generating Model</strong>
+        <span className="text-sm">Please wait while Studio applies the AI changes.</span>
+      </div>
+    </div>}
+    </>
   );
 }

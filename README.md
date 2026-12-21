@@ -6,12 +6,12 @@
 
 Create shapes, carve and combine solids, inspect dimensions, and export models for your slicer.
 
-[![Version](https://img.shields.io/badge/version-0.1.0-f97316)](https://github.com/Dardwizzle/Easy-3D/releases)
+[![Version](https://img.shields.io/badge/version-0.1.1-f97316)](https://github.com/Dardwizzle/Easy-3D/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows-555555?logo=windows)](https://github.com/Dardwizzle/Easy-3D/releases)
 [![Desktop](https://img.shields.io/badge/desktop-Electron-47848f?logo=electron)](WINDOWS-DESKTOP.md)
 [![Formats](https://img.shields.io/badge/export-STL%20%7C%20OBJ%20%7C%203MF-555555)](#file-formats)
 
-[![Download Windows installer](https://img.shields.io/badge/Download-Windows%20installer-f97316?logo=windows&style=for-the-badge)](https://github.com/Dardwizzle/Easy-3D/releases/latest/download/Easy-3D-Studio-Setup-0.1.0.exe)
+[![Download Windows installer](https://img.shields.io/badge/Download-Windows%20installer-f97316?logo=windows&style=for-the-badge)](https://github.com/Dardwizzle/Easy-3D/releases/latest/download/Easy-3D-Studio-Setup-0.1.1.exe)
 
 [**Windows releases**](https://github.com/Dardwizzle/Easy-3D/releases) · [Features](#features) · [Getting started](#getting-started) · [Build from source](#build-from-source) · [Report an issue](https://github.com/Dardwizzle/Easy-3D/issues)
 
@@ -45,7 +45,7 @@ The Windows desktop application bundles its own local modeling service. It runs 
 
 For a hole, select a base and cutting shape, then use Subtract. Select the result and use **Inspector → Editable features** to change a source shape and rebuild it.
 
-**Release status:** The download button targets the 0.1.0 installer. It becomes available after that asset is attached to the latest GitHub release. Update the button for subsequent versions. The version badge reflects the source version. Windows may warn about an unsigned installer.
+The download button targets the 0.1.1 Windows installer. Windows may warn about an unsigned installer.
 
 ## File formats
 

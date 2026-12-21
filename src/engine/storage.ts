@@ -147,7 +147,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   autosaveEnabled: true,
   autosaveDelaySec: 2,
   undoLimit: 40,
-  startupScene: 'starter',
+  startupScene: 'empty',
   zoomSpeed: 1.0,
   invertZoom: false,
   showAxisGizmo: true,

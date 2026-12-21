@@ -469,27 +469,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </select>
                     </label>
 
-                    <label className="space-y-1">
-                      <span className="text-xs font-medium block">Startup Workspace</span>
-                      <select
-                        value={settings.startupScene}
-                        onChange={(e) =>
-                          onChangeSettings({
-                            ...settings,
-                            startupScene: e.target.value as 'starter' | 'empty',
-                          })
-                        }
-                        className="w-full px-2.5 py-1.5 text-xs rounded-md border outline-none cursor-pointer"
-                        style={{
-                          backgroundColor: 'var(--e3d-surface-2)',
-                          borderColor: 'var(--e3d-border)',
-                          color: 'var(--e3d-text)',
-                        }}
-                      >
-                        <option value="starter">Starter Assembly</option>
-                        <option value="empty">Empty Build Plate</option>
-                      </select>
-                    </label>
                   </div>
 
                   <div className="pt-1 flex items-center justify-between">

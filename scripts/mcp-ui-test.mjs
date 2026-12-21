@@ -76,6 +76,18 @@ try {
   assert.equal(current.testDisabled, true);
   await evaluate("document.querySelector('[role=switch]').click()");
   await waitFor(async () => { current = await state(); return current.checked && current.ready && !current.testDisabled; });
+  const sessionTool = name => evaluate(`(async () => {
+    const status = await (await fetch('/api/mcp/status')).json();
+    const response = await fetch('/mcp', { method: 'POST', headers: {
+      'Content-Type': 'application/json', Accept: 'application/json, text/event-stream',
+      Authorization: 'Bearer ' + status.authToken
+    }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: ${JSON.stringify(name)}, arguments: {} } }) });
+    return response.ok;
+  })()`);
+  assert.equal(await sessionTool('begin_modeling_session'), true);
+  await waitFor(() => evaluate("Boolean(document.querySelector('[role=alert]')?.textContent.includes('AI Generating Model'))"));
+  assert.equal(await sessionTool('finish_modeling_session'), true);
+  await waitFor(() => evaluate("!document.body.innerText.includes('AI Generating Model')"));
   for (const [label, marker] of [
     ['Codex', '[mcp_servers.easy-3d-studio]'],
     ['Claude Code', 'claude mcp add'],
