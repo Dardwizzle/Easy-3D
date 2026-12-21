@@ -88,13 +88,32 @@ try {
     tile.focus();
     await new Promise(resolve => setTimeout(resolve, 200));
     const style = getComputedStyle(tile);
-    return { outline: style.outlineColor, width: style.outlineWidth, shadow: style.boxShadow,
+    return { outline: style.outlineColor, width: style.outlineWidth, shadow: style.boxShadow, background: style.backgroundColor,
       focused: tile.matches(':focus'), activeElement: document.activeElement === tile, disabled: tile.disabled };
   })()`);
   assert.equal(focused.outline, 'rgb(0, 0, 0)', JSON.stringify(focused));
   assert.equal(focused.width, '2px');
+  assert.equal(focused.background, 'rgb(249, 115, 22)');
   assert.notEqual(focused.shadow, 'none');
-  console.log('Focused ribbon button has a black outline and shadow');
+  const selected = await evaluate(`(async () => {
+    const tile = [...document.querySelectorAll('.tool-tile')].find(el => el.title.startsWith('Move along'));
+    tile.focus();
+    tile.click();
+    await new Promise(resolve => setTimeout(resolve, 200));
+    const focusPreserved = document.activeElement === tile;
+    tile.blur();
+    await new Promise(resolve => setTimeout(resolve, 200));
+    const style = getComputedStyle(tile);
+    return { active: tile.dataset.active, focusPreserved, background: style.backgroundColor,
+      outline: style.outlineColor, width: style.outlineWidth, shadow: style.boxShadow };
+  })()`);
+  assert.equal(selected.active, 'true', JSON.stringify(selected));
+  assert.equal(selected.focusPreserved, true);
+  assert.equal(selected.background, 'rgb(249, 115, 22)');
+  assert.equal(selected.outline, 'rgb(0, 0, 0)');
+  assert.equal(selected.width, '2px');
+  assert.notEqual(selected.shadow, 'none');
+  console.log('Focused and selected ribbon buttons are orange with black outlines and shadows');
 } finally {
   socket?.close();
   browser.kill();

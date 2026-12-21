@@ -55,6 +55,36 @@ const EXTRA_PRIMITIVES: Array<{ kind: PrimitiveKind; label: string }> = [
   { kind: 'gear', label: 'Spur Gear' },
 ];
 
+function startPrimitiveDrag(e: React.DragEvent, kind: PrimitiveKind) {
+  e.dataTransfer.setData('application/x-easy3d-primitive', kind);
+  e.dataTransfer.effectAllowed = 'copy';
+}
+
+const ToolTile: React.FC<{
+  icon: React.ReactNode;
+  label: string;
+  title: string;
+  active?: boolean;
+  disabled?: boolean;
+  draggablePrimitive?: PrimitiveKind;
+  onClick: () => void;
+}> = ({ icon, label, title, active, disabled, draggablePrimitive, onClick }) => (
+  <button
+    type="button"
+    title={title}
+    data-active={active ? 'true' : 'false'}
+    aria-pressed={active}
+    disabled={disabled}
+    draggable={Boolean(draggablePrimitive)}
+    onDragStart={draggablePrimitive ? (e) => startPrimitiveDrag(e, draggablePrimitive) : undefined}
+    onClick={onClick}
+    className="tool-tile h-[44px] min-w-[44px] px-1.5 flex flex-col items-center justify-center gap-0.5 rounded-lg border transition-[translate,background-color,box-shadow,border-color] duration-150 whitespace-nowrap shrink-0 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer select-none"
+  >
+    <span className="flex items-center justify-center leading-none">{icon}</span>
+    <span className="tool-tile-label text-[11px] leading-tight tracking-tight">{label}</span>
+  </button>
+);
+
 export const QuickToolbar: React.FC<QuickToolbarProps> = ({
   visibility,
   activeTool,
@@ -87,51 +117,6 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
       window.removeEventListener('keydown', onKey);
     };
   }, [morePrimsOpen]);
-
-  const startPrimitiveDrag = (e: React.DragEvent, kind: PrimitiveKind) => {
-    e.dataTransfer.setData('application/x-easy3d-primitive', kind);
-    e.dataTransfer.effectAllowed = 'copy';
-  };
-
-  /**
-   * 3D-Builder-inspired tactile 3D button tile: refined raised keycap surface with
-   * top highlight, grounded bottom bevel, physical press feedback, large 22px isometric
-   * icon, and an always-visible plain-English label.
-   */
-  const ToolTile: React.FC<{
-    icon: React.ReactNode;
-    label: string;
-    title: string;
-    active?: boolean;
-    disabled?: boolean;
-    draggablePrimitive?: PrimitiveKind;
-    onClick: () => void;
-  }> = ({ icon, label, title, active, disabled, draggablePrimitive, onClick }) => (
-    <button
-      type="button"
-      title={title}
-      data-active={active ? 'true' : 'false'}
-      disabled={disabled}
-      draggable={Boolean(draggablePrimitive)}
-      onDragStart={draggablePrimitive ? (e) => startPrimitiveDrag(e, draggablePrimitive) : undefined}
-      onClick={onClick}
-      className="tool-tile h-[44px] min-w-[44px] px-1.5 flex flex-col items-center justify-center gap-0.5 rounded-lg border transition-[translate,background-color,box-shadow,border-color] duration-150 whitespace-nowrap shrink-0 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer select-none"
-      style={{
-        color: active ? 'var(--e3d-accent-fg)' : 'var(--e3d-text)',
-      }}
-    >
-      <span className="flex items-center justify-center leading-none">{icon}</span>
-      <span
-        className="text-[11px] leading-tight tracking-tight"
-        style={{
-          fontWeight: active ? 700 : 500,
-          color: active ? 'var(--e3d-accent-fg)' : 'var(--e3d-text-muted)',
-        }}
-      >
-        {label}
-      </span>
-    </button>
-  );
 
   const Sep = () => (
     <div className="h-8 w-px mx-0.5 shrink-0" style={{ backgroundColor: 'var(--e3d-border)' }} />
