@@ -207,7 +207,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
         <div className="flex items-center gap-2 shrink-0 pr-1">
           <img
             src="/assets/aistudio/easy_3d_app_icon_1796963928611_c31caefd.jpg"
-            alt="Easy 3D application icon"
+            alt="Easy 3D Studio application icon"
             referrerPolicy="no-referrer"
             className="w-6 h-6 rounded-md object-cover border"
             style={{ borderColor: 'var(--e3d-border)' }}
@@ -216,7 +216,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             className="text-sm font-bold tracking-tight whitespace-nowrap"
             style={{ color: 'var(--e3d-text)' }}
           >
-            Easy <span style={{ color: "var(--e3d-accent)" }}>3D</span>
+            Easy <span style={{ color: "var(--e3d-accent)" }}>3D</span> Studio
           </span>
         </div>
 
@@ -469,7 +469,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                     >
                       <span className="flex items-center gap-2 whitespace-nowrap">
                         <BookOpen className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--e3d-accent)' }} />
-                        Easy 3D User Guide
+                        Easy 3D Studio
                       </span>
                     </button>
                     <button

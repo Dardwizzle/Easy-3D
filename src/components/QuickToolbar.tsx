@@ -110,40 +110,14 @@ export const QuickToolbar: React.FC<QuickToolbarProps> = ({
     <button
       type="button"
       title={title}
+      data-active={active ? 'true' : 'false'}
       disabled={disabled}
       draggable={Boolean(draggablePrimitive)}
       onDragStart={draggablePrimitive ? (e) => startPrimitiveDrag(e, draggablePrimitive) : undefined}
       onClick={onClick}
-      className={`h-[44px] min-w-[44px] px-1.5 flex flex-col items-center justify-center gap-0.5 rounded-lg border transition-[transform,background-color,box-shadow] duration-150 whitespace-nowrap shrink-0 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer select-none ${
-        active
-          ? 'translate-y-[1px]'
-          : disabled
-          ? ''
-          : 'hover:-translate-y-[1px] active:translate-y-[1px]'
-      }`}
+      className="tool-tile h-[44px] min-w-[44px] px-1.5 flex flex-col items-center justify-center gap-0.5 rounded-lg border transition-[translate,background-color,box-shadow,border-color] duration-150 whitespace-nowrap shrink-0 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer select-none"
       style={{
-        backgroundColor: active ? 'var(--e3d-accent)' : 'var(--e3d-surface)',
-        borderColor: active ? 'var(--e3d-accent)' : 'var(--e3d-border)',
         color: active ? 'var(--e3d-accent-fg)' : 'var(--e3d-text)',
-        boxShadow: disabled
-          ? 'none'
-          : active
-          ? 'inset 0 2px 4px rgba(0,0,0,0.28), 0 0 0 1px var(--e3d-accent)'
-          : 'inset 0 1px 0 rgba(255,255,255,0.12), 0 2px 0 rgba(0,0,0,0.26), 0 3px 5px rgba(0,0,0,0.14)',
-      }}
-      onMouseEnter={(e) => {
-        if (!active && !disabled) {
-          e.currentTarget.style.backgroundColor = 'var(--e3d-surface-hover)';
-          e.currentTarget.style.boxShadow =
-            'inset 0 1px 0 rgba(255,255,255,0.16), 0 3px 0 rgba(0,0,0,0.28), 0 5px 8px rgba(0,0,0,0.18)';
-        }
-      }}
-      onMouseLeave={(e) => {
-        if (!active && !disabled) {
-          e.currentTarget.style.backgroundColor = 'var(--e3d-surface)';
-          e.currentTarget.style.boxShadow =
-            'inset 0 1px 0 rgba(255,255,255,0.12), 0 2px 0 rgba(0,0,0,0.26), 0 3px 5px rgba(0,0,0,0.14)';
-        }
       }}
     >
       <span className="flex items-center justify-center leading-none">{icon}</span>

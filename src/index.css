@@ -134,6 +134,30 @@ input[type="range"], input[type="checkbox"] { accent-color: var(--e3d-accent); }
   padding-left: 10px;
 }
 .quick-toolbar > button > span:first-child > svg { width: 22px; height: 22px; }
+.tool-tile {
+  background-color: var(--e3d-surface);
+  border-color: var(--e3d-border);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 2px 0 rgba(0,0,0,0.26), 0 3px 5px rgba(0,0,0,0.14);
+}
+.tool-tile[data-active="true"] {
+  background-color: var(--e3d-accent);
+  border-color: var(--e3d-accent);
+  box-shadow: inset 0 2px 4px rgba(0,0,0,0.28), 0 0 0 1px var(--e3d-accent);
+  translate: 0 1px;
+}
+.tool-tile:not(:disabled):is(:hover, :focus) {
+  border-color: #000;
+  outline: 2px solid #000;
+  outline-offset: 0;
+  box-shadow: 0 0 0 3px rgba(180,180,180,0.65), 0 4px 0 rgba(0,0,0,0.65), 0 6px 8px rgba(0,0,0,0.38);
+  translate: 0 -1px;
+}
+.tool-tile:not([data-active="true"]):not(:disabled):is(:hover, :focus) {
+  background-color: var(--e3d-surface-hover);
+}
+.tool-tile:not(:disabled):active {
+  translate: 0 1px;
+}
 .recent-projects button > span:first-child { white-space: normal; overflow-wrap: anywhere; }
 .recent-projects button { gap: 8px; }
 @container menu (width < 1440px) {

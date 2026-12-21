@@ -32,7 +32,7 @@ export interface HelpGuideDocument {
 }
 
 export const GUIDE_METADATA_COMMON = {
-  appName: 'Easy 3D',
+  appName: 'Easy 3D Studio',
   revision: 'Revision 1.0',
   releaseDate: 'December 11, 2026',
   creatorName: 'John Durchak',
@@ -44,8 +44,8 @@ export const GUIDE_METADATA_COMMON = {
 export const HELP_GUIDES: Record<HelpGuideId, HelpGuideDocument> = {
   'user-guide': {
     id: 'user-guide',
-    shortLabel: 'Easy 3D User Guide',
-    title: 'Easy 3D User Guide & Modeling Handbook',
+    shortLabel: 'Easy 3D Studio User Guide',
+    title: 'Easy 3D Studio User Guide & Modeling Handbook',
     subtitle: 'Everything you need to design, modify, repair, and export watertight 3D models ready for your 3D printer.',
     ...GUIDE_METADATA_COMMON,
     sections: [
@@ -56,7 +56,7 @@ export const HELP_GUIDES: Record<HelpGuideId, HelpGuideDocument> = {
         blocks: [
           {
             type: 'paragraph',
-            text: 'Easy 3D is built so anyone who just unboxed their first 3D printer can go from an empty build plate to a clean, slicer-ready STL or 3MF model in minutes—without needing to learn complex engineering CAD software.',
+            text: 'Easy 3D Studio is built so anyone who just unboxed their first 3D printer can go from an empty build plate to a clean, slicer-ready STL or 3MF model in minutes—without needing to learn complex engineering CAD software.',
           },
           {
             type: 'bullets',
@@ -106,7 +106,7 @@ export const HELP_GUIDES: Record<HelpGuideId, HelpGuideDocument> = {
         blocks: [
           {
             type: 'paragraph',
-            text: 'Every model begins with solid, watertight building blocks. Easy 3D includes 11 built-in 3D primitives plus full STL, OBJ, and 3MF model import.',
+            text: 'Every model begins with solid, watertight building blocks. Easy 3D Studio includes 11 built-in 3D primitives plus full STL, OBJ, and 3MF model import.',
           },
           {
             type: 'steps',
@@ -188,13 +188,13 @@ export const HELP_GUIDES: Record<HelpGuideId, HelpGuideDocument> = {
             items: [
               'Measure Tool: Verify clearances and wall sizes using Distance mode (automatically snaps to vertices and edge midpoints), Edge Length mode, or Face Area mode.',
               'Mesh Diagnostics & Auto-Repair: Before exporting complex or imported meshes, click Repair to check Watertight status, open boundary edges, degenerate triangles, and build-volume fit. Click Auto-Repair Mesh to weld seams, fix winding, and make your part slicer-ready.',
-              'Export for 3D Printing: Click Export STL in the top-right corner for a one-click Binary STL, or click the small dropdown arrow beside it to export 3MF (preserves colors and units), OBJ, or save an editable Easy 3D project (.e3d).',
+              'Export for 3D Printing: Click Export STL in the top-right corner for a one-click Binary STL, or click the small dropdown arrow beside it to export 3MF (preserves colors and units), OBJ, or save an editable Easy 3D Studio project (.e3d).',
             ],
           },
           {
             type: 'tip',
             title: 'Automatic Orientation for Slicers',
-            text: 'Easy 3D automatically converts its Y-up modeling space to standard Z-up 3D-printing coordinates on export, so your parts land right-side-up on the bed in Bambu Studio, OrcaSlicer, PrusaSlicer, and Cura.',
+            text: 'Easy 3D Studio automatically converts its Y-up modeling space to standard Z-up 3D-printing coordinates on export, so your parts land right-side-up on the bed in Bambu Studio, OrcaSlicer, PrusaSlicer, and Cura.',
           },
         ],
       },
@@ -228,26 +228,26 @@ export const HELP_GUIDES: Record<HelpGuideId, HelpGuideDocument> = {
     id: 'mcp-guide',
     shortLabel: 'MCP Agent Setup Guide',
     title: 'MCP Agent Bridge — Technical Setup Guide',
-    subtitle: 'Connect external AI assistants (Gemini CLI / Antigravity, Claude Desktop / Claude Code, ChatGPT / Codex, or Cursor) directly to Easy 3D to build and edit 3D models live.',
+    subtitle: 'Connect external AI assistants (Gemini CLI / Antigravity, Claude Desktop / Claude Code, ChatGPT / Codex, or Cursor) directly to Easy 3D Studio to build and edit 3D models live.',
     downloadFilename: 'Easy3D_MCP_Setup_Guide.docx',
     ...GUIDE_METADATA_COMMON,
     sections: [
       {
         id: 'mcp-overview',
         number: '01',
-        title: 'How the Easy 3D MCP Bridge Works',
+        title: 'How the Easy 3D Studio MCP Bridge Works',
         blocks: [
           {
             type: 'paragraph',
-            text: 'Easy 3D exposes a standard Streamable HTTP Model Context Protocol (MCP) endpoint at /mcp protected by Bearer token authentication. When your external AI assistant calls a modeling tool, Easy 3D forwards the command over a live WebSocket bridge directly into your active 3D viewport—so every primitive, hole, bevel, hollow cavity, and text emboss appears in real time and integrates cleanly with Undo/Redo.',
+            text: 'Easy 3D Studio exposes a standard Streamable HTTP Model Context Protocol (MCP) endpoint at /mcp protected by Bearer token authentication. When your external AI assistant calls a modeling tool, Easy 3D Studio forwards the command over a live WebSocket bridge directly into your active 3D viewport—so every primitive, hole, bevel, hollow cavity, and text emboss appears in real time and integrates cleanly with Undo/Redo.',
           },
           {
             type: 'bullets',
             items: [
               'Transport Protocol: Streamable HTTP MCP (JSON-RPC 2.0) at <APP_URL>/mcp.',
               'Authentication: Required HTTP header — Authorization: Bearer <YOUR_TOKEN>.',
-              'Live Viewport Sync: Keep your Easy 3D tab open while your AI agent works so commands execute immediately in front of you.',
-              'Full Undo Safety: Every AI-triggered change pushes onto Easy 3D’s undo stack (Ctrl+Z restores any step instantly).',
+              'Live Viewport Sync: Keep your Easy 3D Studio tab open while your AI agent works so commands execute immediately in front of you.',
+              'Full Undo Safety: Every AI-triggered change pushes onto Easy 3D Studio’s undo stack (Ctrl+Z restores any step instantly).',
             ],
           },
         ],
@@ -260,17 +260,17 @@ export const HELP_GUIDES: Record<HelpGuideId, HelpGuideDocument> = {
           {
             type: 'steps',
             items: [
-              'Open Easy 3D and go to Edit → Settings (or click the Settings gear icon inside Easy 3D’s top bar).',
+              'Open Easy 3D Studio and go to Edit → Settings (or click the Settings gear icon inside Easy 3D Studio’s top bar).',
               'Select the MCP Agent Bridge tab on the left side of the Settings window.',
               'Copy the Endpoint URL (for example, http://localhost:3000/mcp when running locally, or your hosted https://<your-app-url>/mcp).',
               'Click the Eye icon or Copy button next to the Bearer Auth Token to copy your secret token. Never commit or share this token publicly.',
-              'Click Test Live Bridge to confirm Easy 3D’s viewport responds cleanly before connecting your external client.',
+              'Click Test Live Bridge to confirm Easy 3D Studio’s viewport responds cleanly before connecting your external client.',
             ],
           },
           {
             type: 'tip',
             title: 'Persisting a Custom Token Across Restarts',
-            text: 'By default, Easy 3D generates a fresh secure token each time the server starts. For a permanent token that does not change between restarts, set MCP_AUTH_TOKEN=your-strong-secret in your local .env file and restart Easy 3D.',
+            text: 'By default, Easy 3D Studio generates a fresh secure token each time the server starts. For a permanent token that does not change between restarts, set MCP_AUTH_TOKEN=your-strong-secret in your local .env file and restart Easy 3D Studio.',
           },
         ],
       },
@@ -281,7 +281,7 @@ export const HELP_GUIDES: Record<HelpGuideId, HelpGuideDocument> = {
         blocks: [
           {
             type: 'paragraph',
-            text: 'Add Easy 3D as an HTTP MCP server in your Gemini CLI settings file (~/.gemini/settings.json on macOS/Linux or %USERPROFILE%\\.gemini\\settings.json on Windows) or in Antigravity’s MCP Server configuration panel:',
+            text: 'Add Easy 3D Studio as an HTTP MCP server in your Gemini CLI settings file (~/.gemini/settings.json on macOS/Linux or %USERPROFILE%\\.gemini\\settings.json on Windows) or in Antigravity’s MCP Server configuration panel:',
           },
           {
             type: 'code',
@@ -300,9 +300,9 @@ export const HELP_GUIDES: Record<HelpGuideId, HelpGuideDocument> = {
           {
             type: 'steps',
             items: [
-              'Replace YOUR-EASY3D-URL with the exact Endpoint URL shown in Easy 3D Settings → MCP Agent Bridge.',
+              'Replace YOUR-EASY3D-URL with the exact Endpoint URL shown in Easy 3D Studio Settings → MCP Agent Bridge.',
               'Replace YOUR_MCP_TOKEN_HERE with your copied Bearer Auth Token.',
-              'Restart Gemini CLI or reload MCP servers in Antigravity, then ask: "Check get_scene_info in Easy 3D and build a 50x30x12 mm keychain tag with a 5 mm keyring hole."',
+              'Restart Gemini CLI or reload MCP servers in Antigravity, then ask: "Check get_scene_info in Easy 3D Studio and build a 50x30x12 mm keychain tag with a 5 mm keyring hole."',
             ],
           },
         ],
@@ -324,7 +324,7 @@ export const HELP_GUIDES: Record<HelpGuideId, HelpGuideDocument> = {
           },
           {
             type: 'paragraph',
-            text: 'For Claude Desktop (claude_desktop_config.json), use mcp-remote to bridge Claude Desktop to Easy 3D’s Streamable HTTP endpoint:',
+            text: 'For Claude Desktop (claude_desktop_config.json), use mcp-remote to bridge Claude Desktop to Easy 3D Studio’s Streamable HTTP endpoint:',
           },
           {
             type: 'code',
@@ -389,7 +389,7 @@ http_headers = { "Authorization" = "Bearer YOUR_MCP_TOKEN_HERE" }`,
         blocks: [
           {
             type: 'table',
-            headers: ['Tool Name', 'What It Does in Easy 3D'],
+            headers: ['Tool Name', 'What It Does in Easy 3D Studio'],
             rows: [
               ['get_scene_info', 'Inspects current project name, units, build plate size, and every part with exact mm bounds.'],
               ['clear_scene', 'Clears the build plate to start a clean 3D model.'],
@@ -420,7 +420,7 @@ http_headers = { "Authorization" = "Bearer YOUR_MCP_TOKEN_HERE" }`,
             type: 'bullets',
             items: [
               '401 Unauthorized: Confirm your Authorization header starts with "Bearer " (including the space) and matches the active token in Settings → MCP Agent Bridge.',
-              'Command Queued / No Live Tab: Keep at least one Easy 3D browser tab open so the WebSocket bridge executes commands live.',
+              'Command Queued / No Live Tab: Keep at least one Easy 3D Studio browser tab open so the WebSocket bridge executes commands live.',
               'Token Rotated After Restart: If you did not configure MCP_AUTH_TOKEN in .env, copy the new token from Settings after restarting the server.',
               'Never Share Public Tokens: If a token is ever pasted into a screenshot or public log, click Regenerate Token immediately inside Settings → MCP Agent Bridge.',
             ],

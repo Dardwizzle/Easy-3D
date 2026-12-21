@@ -82,6 +82,19 @@ try {
     assert(layout.status.right <= width && layout.tile.width >= 44 && layout.tile.height >= 44);
     console.log(`${width}px: status visible, ${layout.tile.width} × ${layout.tile.height}px tile, toolbar scrolling ${layout.toolbarScroll}`);
   }
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+  const focused = await evaluate(`(async () => {
+    const tile = document.querySelector('.tool-tile:not(:disabled)');
+    tile.focus();
+    await new Promise(resolve => setTimeout(resolve, 200));
+    const style = getComputedStyle(tile);
+    return { outline: style.outlineColor, width: style.outlineWidth, shadow: style.boxShadow,
+      focused: tile.matches(':focus'), activeElement: document.activeElement === tile, disabled: tile.disabled };
+  })()`);
+  assert.equal(focused.outline, 'rgb(0, 0, 0)', JSON.stringify(focused));
+  assert.equal(focused.width, '2px');
+  assert.notEqual(focused.shadow, 'none');
+  console.log('Focused ribbon button has a black outline and shadow');
 } finally {
   socket?.close();
   browser.kill();
