@@ -205,7 +205,8 @@ export function loadAppSettings(): AppSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) return DEFAULT_APP_SETTINGS;
-    return { ...DEFAULT_APP_SETTINGS, ...JSON.parse(raw) };
+    // Always start with MCP bridge off on launch so it never stays enabled across restarts or reinstalls.
+    return { ...DEFAULT_APP_SETTINGS, ...JSON.parse(raw), mcpEnabled: false };
   } catch {
     return DEFAULT_APP_SETTINGS;
   }
@@ -213,7 +214,7 @@ export function loadAppSettings(): AppSettings {
 
 export function saveAppSettings(settings: AppSettings): void {
   try {
-    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ ...settings, mcpEnabled: false }));
   } catch {
     // Ignore
   }

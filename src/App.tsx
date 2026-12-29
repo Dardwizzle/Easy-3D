@@ -77,6 +77,7 @@ import { Viewport3D } from './components/Viewport3D';
 import { ThemeAndCustomizeModal } from './components/ThemeAndCustomizeModal';
 import { SettingsModal, SettingsTab } from './components/SettingsModal';
 import { HelpGuideModal } from './components/HelpGuideModal';
+import { AboutModal } from './components/AboutModal';
 import type { HelpGuideId } from './data/helpGuides';
 import { StampShapeKind } from './engine/vectorFont';
 import { buildMcpSceneSummary, executeMcpCommand } from './engine/mcpBridgeClient';
@@ -210,6 +211,7 @@ export default function App() {
   const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>('general');
   const [helpModalOpen, setHelpModalOpen] = useState(false);
   const [helpInitialGuide, setHelpInitialGuide] = useState<HelpGuideId>('user-guide');
+  const [aboutModalOpen, setAboutModalOpen] = useState(false);
 
   // Autosave, Crash Recovery, Save As Prompt, & Toast Notifications
   const [recoverySnapshot, setRecoverySnapshot] = useState<ProjectSnapshot | null>(null);
@@ -1323,6 +1325,9 @@ export default function App() {
           setHelpInitialGuide(payload === 'mcp-guide' ? 'mcp-guide' : 'user-guide');
           setHelpModalOpen(true);
           break;
+        case 'help:open-about':
+          setAboutModalOpen(true);
+          break;
         case 'help:download-guide':
           if (typeof payload === 'string' && payload.trim()) {
             downloadSupportDoc(payload)
@@ -1630,8 +1635,21 @@ export default function App() {
         aiPending.current++;
         if (aiUnlockTimer.current !== null) window.clearTimeout(aiUnlockTimer.current);
         setAiBusy(true);
-        // Let the overlay paint before a potentially expensive geometry operation.
-        await new Promise<void>(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
+        // Let the overlay paint before a potentially expensive geometry operation,
+        // without blocking if the window is minimized or occluded in the background.
+        await new Promise<void>(resolve => {
+          let settled = false;
+          const done = () => {
+            if (settled) return;
+            settled = true;
+            window.clearTimeout(fallbackTimer);
+            resolve();
+          };
+          const fallbackTimer = window.setTimeout(done, 50);
+          if (!document.hidden) {
+            window.requestAnimationFrame(() => window.requestAnimationFrame(done));
+          }
+        });
         if (processedRequestIds.size > 200) {
           const oldest = processedRequestIds.values().next().value;
           if (oldest) processedRequestIds.delete(oldest);
@@ -2378,6 +2396,12 @@ export default function App() {
         initialGuide={helpInitialGuide}
         onClose={() => setHelpModalOpen(false)}
         onNotify={notify}
+      />
+
+      {/* Help -> About & GitHub Update Check Dialog */}
+      <AboutModal
+        open={aboutModalOpen}
+        onClose={() => setAboutModalOpen(false)}
       />
 
       {/* Theme Editor & Toolbar Customization Modal */}

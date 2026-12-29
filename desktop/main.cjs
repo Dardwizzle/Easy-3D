@@ -15,7 +15,7 @@ app.whenReady().then(()=>{
  child=spawn(process.execPath,[path.join(base,'server.mjs')],{windowsHide:true,cwd:web,env:{...process.env,ELECTRON_RUN_AS_NODE:'1',NODE_ENV:'production',EASY3D_DESKTOP:'1',EASY3D_WEB_ROOT:web,PORT:'31860',MCP_AUTH_TOKEN:token,EASY3D_TOKEN_SOURCE:configuredToken?'env':desktopToken.persistent?'desktop':'session'},stdio:['ignore','pipe','pipe','ipc']});
  const timer=setTimeout(()=>{dialog.showErrorBox('Easy 3D Studio','The local modeling service did not start.');app.quit()},15000);
  child.on('message',msg=>{if(!msg||!Number.isInteger(msg.port))return;clearTimeout(timer);
- win=new BrowserWindow({title:'Easy 3D Studio',icon:path.join(web,'dist','app-icon.ico'),width:1440,height:900,minWidth:800,minHeight:540,backgroundColor:'#191919',webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,preload:path.join(__dirname,'preload.cjs')}});
+ win=new BrowserWindow({title:'Easy 3D Studio',icon:path.join(web,'dist','app-icon.ico'),width:1440,height:900,minWidth:800,minHeight:540,backgroundColor:'#191919',webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false,preload:path.join(__dirname,'preload.cjs')}});
  win.on('page-title-updated', event => event.preventDefault());
  const exitWindow = event => { if (event.sender === win.webContents) win.close(); };
  ipcMain.on('easy3d:exit', exitWindow);

@@ -489,6 +489,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                     <MenuSectionLabel>Quick Access</MenuSectionLabel>
                     <MenuItem label="Keyboard Shortcuts..." onClick={() => run('ui:open-settings', 'shortcuts')} />
                     <MenuItem label="MCP Agent Bridge Setup..." onClick={() => run('ui:open-settings', 'mcp')} />
+                    <MenuDivider />
+                    <MenuItem label="About Easy 3D Studio..." onClick={() => run('help:open-about')} />
                   </div>
                 )}
               </div>
