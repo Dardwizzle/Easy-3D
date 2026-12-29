@@ -6,6 +6,7 @@ import {
   Download,
   FileText,
   FolderOpen,
+  Heart,
   Minus,
   Moon,
   Palette,
@@ -490,6 +491,19 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                     <MenuItem label="Keyboard Shortcuts..." onClick={() => run('ui:open-settings', 'shortcuts')} />
                     <MenuItem label="MCP Agent Bridge Setup..." onClick={() => run('ui:open-settings', 'mcp')} />
                     <MenuDivider />
+                    <button
+                      type="button"
+                      onClick={() => run('help:donate')}
+                      className="w-full flex items-center justify-between gap-4 px-3 py-1.5 text-left text-xs rounded transition-colors cursor-pointer"
+                      style={{ color: 'var(--e3d-text)' }}
+                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--e3d-surface-hover)')}
+                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                    >
+                      <span className="flex items-center gap-2 whitespace-nowrap">
+                        <Heart className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--e3d-accent)' }} />
+                        Donate via PayPal...
+                      </span>
+                    </button>
                     <MenuItem label="About Easy 3D Studio..." onClick={() => run('help:open-about')} />
                   </div>
                 )}

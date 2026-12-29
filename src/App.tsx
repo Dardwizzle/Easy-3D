@@ -77,7 +77,7 @@ import { Viewport3D } from './components/Viewport3D';
 import { ThemeAndCustomizeModal } from './components/ThemeAndCustomizeModal';
 import { SettingsModal, SettingsTab } from './components/SettingsModal';
 import { HelpGuideModal } from './components/HelpGuideModal';
-import { AboutModal } from './components/AboutModal';
+import { AboutModal, PAYPAL_DONATE_URL } from './components/AboutModal';
 import type { HelpGuideId } from './data/helpGuides';
 import { StampShapeKind } from './engine/vectorFont';
 import { buildMcpSceneSummary, executeMcpCommand } from './engine/mcpBridgeClient';
@@ -1327,6 +1327,9 @@ export default function App() {
           break;
         case 'help:open-about':
           setAboutModalOpen(true);
+          break;
+        case 'help:donate':
+          window.open(PAYPAL_DONATE_URL, '_blank', 'noopener,noreferrer');
           break;
         case 'help:download-guide':
           if (typeof payload === 'string' && payload.trim()) {

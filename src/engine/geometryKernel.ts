@@ -11,6 +11,7 @@ import {
   SplitPlaneConfig,
 } from '../types/model';
 import { buildStampShape, buildTextShapes, StampShapeKind } from './vectorFont';
+import { booleanGeometriesWithManifold } from './manifoldKernel';
 
 const csgEvaluator = new Evaluator();
 csgEvaluator.useGroups = false;
@@ -408,25 +409,41 @@ export function performBooleanOperation(
     throw new Error('Select at least 2 overlapping parts for a Boolean operation.');
   }
 
-  const csgOp = op === 'union' ? ADDITION : op === 'subtract' ? SUBTRACTION : INTERSECTION;
-  const basePart = parts[0];
-  let currentGeo = prepareGeometryForCSG(bakePartToWorldGeometry(basePart));
-  let currentBrush = new Brush(currentGeo);
-  currentBrush.updateMatrixWorld(true);
+  const worldGeos = parts.map((p) => bakePartToWorldGeometry(p));
+  let currentGeo: THREE.BufferGeometry | null = booleanGeometriesWithManifold(worldGeos, op);
 
-  for (let i = 1; i < parts.length; i++) {
-    const nextGeo = prepareGeometryForCSG(bakePartToWorldGeometry(parts[i]));
-    const nextBrush = new Brush(nextGeo);
-    nextBrush.updateMatrixWorld(true);
-
-    const resultBrush = csgEvaluator.evaluate(currentBrush, nextBrush, csgOp);
+  if (currentGeo) {
+    worldGeos.forEach((g) => g.dispose());
+    const posAttrCheck = currentGeo.getAttribute('position');
+    if (!posAttrCheck || posAttrCheck.count < 3) {
+      currentGeo.dispose();
+      throw new Error('Boolean operation produced an empty mesh. Make sure the selected parts overlap.');
+    }
+    const creased = computeCreaseNormals(currentGeo, 34);
     currentGeo.dispose();
-    nextGeo.dispose();
-
-    currentGeo = prepareGeometryForCSG(resultBrush.geometry);
-    resultBrush.geometry.dispose();
-    currentBrush = new Brush(currentGeo);
+    currentGeo = creased;
+  } else {
+    const csgOp = op === 'union' ? ADDITION : op === 'subtract' ? SUBTRACTION : INTERSECTION;
+    currentGeo = prepareGeometryForCSG(worldGeos[0]);
+    worldGeos[0].dispose();
+    let currentBrush = new Brush(currentGeo);
     currentBrush.updateMatrixWorld(true);
+
+    for (let i = 1; i < worldGeos.length; i++) {
+      const nextGeo = prepareGeometryForCSG(worldGeos[i]);
+      worldGeos[i].dispose();
+      const nextBrush = new Brush(nextGeo);
+      nextBrush.updateMatrixWorld(true);
+
+      const resultBrush = csgEvaluator.evaluate(currentBrush, nextBrush, csgOp);
+      currentGeo.dispose();
+      nextGeo.dispose();
+
+      currentGeo = prepareGeometryForCSG(resultBrush.geometry);
+      resultBrush.geometry.dispose();
+      currentBrush = new Brush(currentGeo);
+      currentBrush.updateMatrixWorld(true);
+    }
   }
 
   const posAttr = currentGeo.getAttribute('position');
@@ -435,6 +452,7 @@ export function performBooleanOperation(
     throw new Error('Boolean operation produced an empty mesh. Make sure the selected parts overlap.');
   }
 
+  const basePart = parts[0];
   const { geometryData, position } = recenterWorldGeometry(currentGeo);
   currentGeo.dispose();
 
@@ -551,12 +569,18 @@ export function splitPartByPlane(part: ScenePart, config: SplitPlaneConfig): Sce
   const results: ScenePart[] = [];
 
   if (config.keep === 'top' || config.keep === 'both') {
-    const topRes = csgEvaluator.evaluate(partBrush, cutterBrush, INTERSECTION);
-    const pos = topRes.geometry.getAttribute('position');
+    const mTop = booleanGeometriesWithManifold([worldGeo, cutterGeo], 'intersect');
+    const topGeo = mTop ?? (() => {
+      const r = csgEvaluator.evaluate(partBrush, cutterBrush, INTERSECTION);
+      const c = prepareGeometryForCSG(r.geometry);
+      r.geometry.dispose();
+      return c;
+    })();
+    const pos = topGeo.getAttribute('position');
     if (pos && pos.count >= 3) {
-      const clean = prepareGeometryForCSG(topRes.geometry);
+      const clean = mTop ? computeCreaseNormals(topGeo, 34) : topGeo;
       const { geometryData, position } = recenterWorldGeometry(clean);
-      clean.dispose();
+      if (clean !== topGeo) clean.dispose();
       const sep = config.keep === 'both' ? config.separationMm / 2 : 0;
       results.push({
         ...part,
@@ -573,16 +597,22 @@ export function splitPartByPlane(part: ScenePart, config: SplitPlaneConfig): Sce
         sourceKind: 'split',
       });
     }
-    topRes.geometry.dispose();
+    topGeo.dispose();
   }
 
   if (config.keep === 'bottom' || config.keep === 'both') {
-    const botRes = csgEvaluator.evaluate(partBrush, cutterBrush, SUBTRACTION);
-    const pos = botRes.geometry.getAttribute('position');
+    const mBot = booleanGeometriesWithManifold([worldGeo, cutterGeo], 'subtract');
+    const botGeo = mBot ?? (() => {
+      const r = csgEvaluator.evaluate(partBrush, cutterBrush, SUBTRACTION);
+      const c = prepareGeometryForCSG(r.geometry);
+      r.geometry.dispose();
+      return c;
+    })();
+    const pos = botGeo.getAttribute('position');
     if (pos && pos.count >= 3) {
-      const clean = prepareGeometryForCSG(botRes.geometry);
+      const clean = mBot ? computeCreaseNormals(botGeo, 34) : botGeo;
       const { geometryData, position } = recenterWorldGeometry(clean);
-      clean.dispose();
+      if (clean !== botGeo) clean.dispose();
       const sep = config.keep === 'both' ? config.separationMm / 2 : 0;
       results.push({
         ...part,
@@ -599,7 +629,7 @@ export function splitPartByPlane(part: ScenePart, config: SplitPlaneConfig): Sce
         sourceKind: 'split',
       });
     }
-    botRes.geometry.dispose();
+    botGeo.dispose();
   }
 
   worldGeo.dispose();
@@ -772,31 +802,46 @@ export function hollowPartForPrinting(
           ]
         : [[0, 0]];
 
-    let cavityBrush = new Brush(innerGeo);
-    cavityBrush.updateMatrixWorld(true);
-
+    const holeGeos: THREE.BufferGeometry[] = [];
     for (const [ox, oz] of holeOffsets) {
       const holeGeo = prepareGeometryForCSG(
         new THREE.CylinderGeometry(holeRadius, holeRadius, holeHeight, 20)
       );
       holeGeo.translate(center.x + ox, box.min.y + holeHeight * 0.32, center.z + oz);
-      const holeBrush = new Brush(holeGeo);
-      holeBrush.updateMatrixWorld(true);
-
-      const nextCavity = csgEvaluator.evaluate(cavityBrush, holeBrush, ADDITION);
-      cavityBrush.geometry.dispose();
-      holeGeo.dispose();
-      cavityBrush = nextCavity;
+      holeGeos.push(holeGeo);
     }
 
-    const outerBrush = new Brush(outerGeo);
-    outerBrush.updateMatrixWorld(true);
-    const shellBrush = csgEvaluator.evaluate(outerBrush, cavityBrush, SUBTRACTION);
-    outerGeo.dispose();
-    cavityBrush.geometry.dispose();
+    const mShell = booleanGeometriesWithManifold([outerGeo, innerGeo, ...holeGeos], 'subtract');
+    if (mShell && mShell.getAttribute('position')?.count >= 3) {
+      outerGeo.dispose();
+      innerGeo.dispose();
+      holeGeos.forEach((g) => g.dispose());
+      finalGeo = computeCreaseNormals(mShell, 34);
+      mShell.dispose();
+    } else {
+      mShell?.dispose();
+      let cavityBrush = new Brush(innerGeo);
+      cavityBrush.updateMatrixWorld(true);
 
-    finalGeo = prepareGeometryForCSG(shellBrush.geometry);
-    shellBrush.geometry.dispose();
+      for (const holeGeo of holeGeos) {
+        const holeBrush = new Brush(holeGeo);
+        holeBrush.updateMatrixWorld(true);
+
+        const nextCavity = csgEvaluator.evaluate(cavityBrush, holeBrush, ADDITION);
+        cavityBrush.geometry.dispose();
+        holeGeo.dispose();
+        cavityBrush = nextCavity;
+      }
+
+      const outerBrush = new Brush(outerGeo);
+      outerBrush.updateMatrixWorld(true);
+      const shellBrush = csgEvaluator.evaluate(outerBrush, cavityBrush, SUBTRACTION);
+      outerGeo.dispose();
+      cavityBrush.geometry.dispose();
+
+      finalGeo = prepareGeometryForCSG(shellBrush.geometry);
+      shellBrush.geometry.dispose();
+    }
   }
 
   const { geometryData, position } = recenterWorldGeometry(finalGeo);
@@ -1026,26 +1071,40 @@ export function applyEmbossOperation(options: {
     center.z + faceDir.z * shiftFromCenter
   );
 
-  const targetBrush = new Brush(targetGeo);
-  targetBrush.updateMatrixWorld(true);
   const preparedStamp = prepareGeometryForCSG(stampGeo);
   stampGeo.dispose();
-  const stampBrush = new Brush(preparedStamp);
-  stampBrush.updateMatrixWorld(true);
 
-  const csgRes = csgEvaluator.evaluate(
-    targetBrush,
-    stampBrush,
-    options.mode === 'emboss' ? ADDITION : SUBTRACTION
+  const mEmboss = booleanGeometriesWithManifold(
+    [targetGeo, preparedStamp],
+    options.mode === 'emboss' ? 'union' : 'subtract'
   );
+  let finalGeo: THREE.BufferGeometry;
+  if (mEmboss && mEmboss.getAttribute('position')?.count >= 3) {
+    targetGeo.dispose();
+    preparedStamp.dispose();
+    finalGeo = computeCreaseNormals(mEmboss, 34);
+    mEmboss.dispose();
+  } else {
+    mEmboss?.dispose();
+    const targetBrush = new Brush(targetGeo);
+    targetBrush.updateMatrixWorld(true);
+    const stampBrush = new Brush(preparedStamp);
+    stampBrush.updateMatrixWorld(true);
 
-  targetGeo.dispose();
-  preparedStamp.dispose();
+    const csgRes = csgEvaluator.evaluate(
+      targetBrush,
+      stampBrush,
+      options.mode === 'emboss' ? ADDITION : SUBTRACTION
+    );
 
-  const manifoldGeo = resolveTJunctions(csgRes.geometry);
-  csgRes.geometry.dispose();
-  const finalGeo = computeCreaseNormals(manifoldGeo, 34);
-  manifoldGeo.dispose();
+    targetGeo.dispose();
+    preparedStamp.dispose();
+
+    const manifoldGeo = resolveTJunctions(csgRes.geometry);
+    csgRes.geometry.dispose();
+    finalGeo = computeCreaseNormals(manifoldGeo, 34);
+    manifoldGeo.dispose();
+  }
 
   const { geometryData, position } = recenterWorldGeometry(finalGeo);
   finalGeo.dispose();

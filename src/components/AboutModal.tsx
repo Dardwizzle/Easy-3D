@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  Heart,
   RefreshCw,
   X,
   AlertCircle,
@@ -14,6 +15,9 @@ const REPO_OWNER = 'Dardwizzle';
 const REPO_NAME = 'Easy-3D';
 const RELEASES_URL = `https://github.com/${REPO_OWNER}/${REPO_NAME}/releases`;
 const LATEST_API_URL = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest`;
+export const PAYPAL_EMAIL = 'jdurchak@live.com';
+export const PAYPAL_DONATE_URL =
+  'https://www.paypal.com/donate/?business=jdurchak%40live.com&item_name=Support+Easy+3D+Studio&currency_code=USD';
 
 interface AboutModalProps {
   open: boolean;
@@ -293,6 +297,41 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose }) => {
                 </div>
               </div>
             )}
+          </div>
+
+          {/* Support / Donate card */}
+          <div
+            className="rounded-lg border p-3.5 flex items-center justify-between gap-3"
+            style={{
+              backgroundColor: 'var(--e3d-surface-2)',
+              borderColor: 'var(--e3d-border)',
+            }}
+          >
+            <div className="min-w-0">
+              <div className="text-xs font-semibold flex items-center gap-1.5">
+                <Heart className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--e3d-accent)' }} />
+                Enjoying Easy 3D Studio?
+              </div>
+              <div
+                className="text-[11px] mt-0.5 truncate"
+                style={{ color: 'var(--e3d-text-muted)' }}
+              >
+                PayPal: {PAYPAL_EMAIL}
+              </div>
+            </div>
+            <a
+              href={PAYPAL_DONATE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md shrink-0 transition-opacity hover:opacity-90"
+              style={{
+                backgroundColor: 'var(--e3d-accent)',
+                color: 'var(--e3d-accent-fg)',
+              }}
+            >
+              Donate
+              <ExternalLink className="w-3 h-3" />
+            </a>
           </div>
 
           {/* Footer links */}

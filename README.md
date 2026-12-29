@@ -6,12 +6,12 @@
 
 Create shapes, carve and combine solids, inspect dimensions, and export models for your slicer.
 
-[![Version](https://img.shields.io/badge/version-0.1.2-f97316)](https://github.com/Dardwizzle/Easy-3D/releases)
+[![Version](https://img.shields.io/badge/version-0.1.3-f97316)](https://github.com/Dardwizzle/Easy-3D/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows-555555?logo=windows)](https://github.com/Dardwizzle/Easy-3D/releases)
 [![Desktop](https://img.shields.io/badge/desktop-Electron-47848f?logo=electron)](WINDOWS-DESKTOP.md)
 [![Formats](https://img.shields.io/badge/export-STL%20%7C%20OBJ%20%7C%203MF-555555)](#file-formats)
 
-[![Download Windows installer](https://img.shields.io/badge/Download-Windows%20installer-f97316?logo=windows&style=for-the-badge)](https://github.com/Dardwizzle/Easy-3D/releases/latest/download/Easy-3D-Studio-Setup-0.1.2.exe)
+[![Download Windows installer](https://img.shields.io/badge/Download-Windows%20installer-f97316?logo=windows&style=for-the-badge)](https://github.com/Dardwizzle/Easy-3D/releases/latest/download/Easy-3D-Studio-Setup-0.1.3.exe)
 
 [**Windows releases**](https://github.com/Dardwizzle/Easy-3D/releases) · [Features](#features) · [Getting started](#getting-started) · [Build from source](#build-from-source) · [Report an issue](https://github.com/Dardwizzle/Easy-3D/issues)
 
@@ -45,7 +45,7 @@ The Windows desktop application bundles its own local modeling service. It runs 
 
 For a hole, select a base and cutting shape, then use Subtract. Select the result and use **Inspector → Editable features** to change a source shape and rebuild it.
 
-The download button targets the 0.1.2 Windows installer. Windows may warn about an unsigned installer.
+The download button targets the 0.1.3 Windows installer. Windows may warn about an unsigned installer.
 
 ## File formats
 
@@ -89,6 +89,7 @@ Easy 3D Studio is under active development. Editable Boolean features are availa
 
 ## Version history
 
+- **0.1.3** (`Easy-3D-Studio-Setup-0.1.3.exe`) — Upgraded Boolean operations (`Union`, `Subtract`, `Intersect`, `Split`, `Hollow`, `Emboss`) to the **`manifold-3d`** WASM CAD kernel for mathematically guaranteed watertight 2-manifold exports (0 open edges in PrusaSlicer/Bambu/Cura), added vertex welding for clean indexed STL/3MF exports, and added a **Help → Donate via PayPal...** option.
 - **0.1.2** (`Easy-3D-Studio-Setup-0.1.2.exe`) — Fixed MCP commands timing out when Easy 3D Studio is minimized or unfocused, forced the MCP bridge to start off on every launch, and added **Help → About Easy 3D Studio...** with version info and GitHub update checking.
 - **0.1.1** (`Easy-3D-Studio-Setup-0.1.1.exe`) — Start with an empty build plate, viewport protection during AI modeling, local AI client setup guidance, and Codex desktop MCP adapter.
 - **0.1.0** — Initial Windows desktop Electron build with bundled local modeling service and editable Boolean features.
@@ -96,3 +97,7 @@ Easy 3D Studio is under active development. Editable Boolean features are availa
 ## Feedback
 
 Report bugs and feature requests in [GitHub Issues](https://github.com/Dardwizzle/Easy-3D/issues). Include your app version, steps to reproduce the issue, and a sample project when possible.
+
+## Support
+
+If you appreciate Easy 3D Studio and want to support ongoing development, donations are welcome via [PayPal (`jdurchak@live.com`)](https://www.paypal.com/donate/?business=jdurchak%40live.com&item_name=Support+Easy+3D+Studio&currency_code=USD).

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { STLExporter } from 'three/examples/jsm/exporters/STLExporter.js';
@@ -85,8 +86,16 @@ export function exportPartsToSTL(parts: ScenePart[], projectName: string, binary
 
   for (const part of list) {
     const worldGeo = bakePartToWorldGeometry(part);
-    const zUp = toZUpGeometry(worldGeo);
+    const zUpRaw = toZUpGeometry(worldGeo);
     worldGeo.dispose();
+
+    // Weld position-only vertices so 3MF stores a clean, compact, indexed manifold mesh
+    const posOnly = new THREE.BufferGeometry();
+    posOnly.setAttribute('position', zUpRaw.getAttribute('position').clone());
+    if (zUpRaw.index) posOnly.setIndex(zUpRaw.index.clone());
+    zUpRaw.dispose();
+    const zUp = mergeVertices(posOnly, 1e-4);
+    posOnly.dispose();
     tempGeos.push(zUp);
     group.add(new THREE.Mesh(zUp, mat));
   }
@@ -156,8 +165,16 @@ export async function exportPartsTo3MF(parts: ScenePart[], projectName: string):
     materialsXml.push(`        <base name="${escapeXml(part.name)}" displaycolor="${hex}FF" />`);
 
     const worldGeo = bakePartToWorldGeometry(part);
-    const zUp = toZUpGeometry(worldGeo);
+    const zUpRaw = toZUpGeometry(worldGeo);
     worldGeo.dispose();
+
+    // Weld position-only vertices so 3MF stores a clean, compact, indexed manifold mesh
+    const posOnly = new THREE.BufferGeometry();
+    posOnly.setAttribute('position', zUpRaw.getAttribute('position').clone());
+    if (zUpRaw.index) posOnly.setIndex(zUpRaw.index.clone());
+    zUpRaw.dispose();
+    const zUp = mergeVertices(posOnly, 1e-4);
+    posOnly.dispose();
 
     const pos = zUp.getAttribute('position');
     const index = zUp.getIndex();

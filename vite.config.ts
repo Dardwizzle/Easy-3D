@@ -15,6 +15,31 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'bundle-manifold-wasm',
+        configureServer(server) {
+          server.middlewares.use('/manifold.wasm', (_req, res, next) => {
+            const wasmPath = path.resolve(__dirname, 'node_modules/manifold-3d/manifold.wasm');
+            if (!fs.existsSync(wasmPath)) {
+              next();
+              return;
+            }
+            res.setHeader('Content-Type', 'application/wasm');
+            fs.createReadStream(wasmPath).pipe(res);
+          });
+        },
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          const distDir = path.resolve(__dirname, 'dist');
+          const wasmSrc = path.resolve(__dirname, 'node_modules/manifold-3d/manifold.wasm');
+          const wasmDst = path.resolve(distDir, 'manifold.wasm');
+          if (fs.existsSync(distDir) && fs.existsSync(wasmSrc)) {
+            fs.copyFileSync(wasmSrc, wasmDst);
+          }
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
