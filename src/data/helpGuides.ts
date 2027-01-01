@@ -262,34 +262,61 @@ export const HELP_GUIDES: Record<HelpGuideId, HelpGuideDocument> = {
             items: [
               'Open Easy 3D Studio and go to Edit → Settings (or click the Settings gear icon inside Easy 3D Studio’s top bar).',
               'Select the MCP Agent Bridge tab on the left side of the Settings window.',
-              'Copy the Endpoint URL (for example, http://localhost:3000/mcp when running locally, or your hosted https://<your-app-url>/mcp).',
-              'Click the Eye icon or Copy button next to the Bearer Auth Token to copy your secret token. Never commit or share this token publicly.',
+              'Copy the Endpoint URL (http://127.0.0.1:31860/mcp on Easy 3D Studio Desktop, or your hosted https://<your-app-url>/mcp). External IP access requires explicit firewall/NAT rules.',
+              'Click the Eye icon to reveal your Bearer Auth Token, or click Copy to copy the raw token (without the "Bearer " prefix). Use Rotate if you ever need to revoke and regenerate the token. Never commit or share this token publicly.',
               'Click Test Live Bridge to confirm Easy 3D Studio’s viewport responds cleanly before connecting your external client.',
             ],
           },
           {
             type: 'tip',
-            title: 'Persisting a Custom Token Across Restarts',
-            text: 'The Windows desktop app stores its MCP token using the operating system’s credential protection when available. If it reports a session token, reconnect after restarting. For a development server, set MCP_AUTH_TOKEN in your private .env file to keep a persistent token.',
+            title: 'Persisting Your Token Across Restarts',
+            text: 'Easy 3D Studio Desktop stores its MCP token securely using Windows credential protection so it persists across restarts (and automatically syncs the local Antigravity plugin if you click Rotate). For a standalone Node/dev server, set MCP_AUTH_TOKEN in your private .env file.',
           },
         ],
       },
       {
-        id: 'mcp-gemini',
+        id: 'mcp-antigravity',
         number: '03',
-        title: 'Connecting Gemini CLI & Antigravity',
+        title: 'Connecting Google Antigravity & Gemini CLI',
         blocks: [
           {
             type: 'paragraph',
-            text: 'Add Easy 3D Studio as an HTTP MCP server in your Gemini CLI settings file (~/.gemini/settings.json on macOS/Linux or %USERPROFILE%\\.gemini\\settings.json on Windows) or in Antigravity’s MCP Server configuration panel:',
+            text: 'Google Antigravity and Gemini CLI use different config files and JSON keys. Choose the method that matches your tool:',
+          },
+          {
+            type: 'steps',
+            items: [
+              'Antigravity (Recommended on Desktop): Open Edit → Settings → MCP Agent Bridge, select the Antigravity tab, and click Install Antigravity Plugin. Easy 3D Studio writes the full plugin bundle (icon, skill, rules, and live token) into ~/.gemini/config/plugins/easy-3d-studio.',
+              'Antigravity (One-Line CLI): Run agy mcp add --type http --header "Authorization: Bearer YOUR_MCP_TOKEN_HERE" easy-3d-studio http://127.0.0.1:31860/mcp in your terminal.',
+              'Antigravity (GitHub / Marketplace Plugin): Install the Easy 3D Studio plugin, open Plugins → Installed → Easy 3D Studio, click Copy next to Bearer Auth Token in Easy 3D Studio, and paste only the raw token (without "Bearer ") into the EASY3D_TOKEN field.',
+              'Antigravity has no manual Refresh button: newly installed plugins work automatically on your next chat turn, and restarting Antigravity updates the Plugins sidebar list.',
+            ],
           },
           {
             type: 'code',
-            label: '~/.gemini/settings.json (Gemini CLI / Antigravity)',
+            label: '~/.gemini/config/mcp_config.json (Google Antigravity manual config)',
             code: `{
   "mcpServers": {
     "easy-3d-studio": {
-      "httpUrl": "https://YOUR-EASY3D-URL/mcp",
+      "serverUrl": "http://127.0.0.1:31860/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_MCP_TOKEN_HERE"
+      }
+    }
+  }
+}`,
+          },
+          {
+            type: 'paragraph',
+            text: 'For Gemini CLI, add Easy 3D Studio to ~/.gemini/settings.json (%USERPROFILE%\\.gemini\\settings.json on Windows) using the "httpUrl" key:',
+          },
+          {
+            type: 'code',
+            label: '~/.gemini/settings.json (Gemini CLI)',
+            code: `{
+  "mcpServers": {
+    "easy-3d-studio": {
+      "httpUrl": "http://127.0.0.1:31860/mcp",
       "headers": {
         "Authorization": "Bearer YOUR_MCP_TOKEN_HERE"
       }
@@ -300,9 +327,8 @@ export const HELP_GUIDES: Record<HelpGuideId, HelpGuideDocument> = {
           {
             type: 'steps',
             items: [
-              'Replace YOUR-EASY3D-URL with the exact Endpoint URL shown in Easy 3D Studio Settings → MCP Agent Bridge.',
-              'Replace YOUR_MCP_TOKEN_HERE with your copied Bearer Auth Token.',
-              'Restart Gemini CLI or reload MCP servers in Antigravity, then ask: "Check get_scene_info in Easy 3D Studio and build a 50x30x12 mm keychain tag with a 5 mm keyring hole."',
+              'Replace YOUR_MCP_TOKEN_HERE with your copied raw Bearer Auth Token.',
+              'Start a new Antigravity chat (or restart Gemini CLI) and ask: "Check get_scene_info in Easy 3D Studio and build a 50x30x12 mm keychain tag with a 5 mm keyring hole."',
             ],
           },
         ],
@@ -385,12 +411,14 @@ http_headers = { "Authorization" = "Bearer YOUR_MCP_TOKEN_HERE" }`,
       {
         id: 'mcp-tools',
         number: '06',
-        title: 'Complete 16-Tool MCP Command Reference',
+        title: 'Complete 18-Tool MCP Command Reference',
         blocks: [
           {
             type: 'table',
             headers: ['Tool Name', 'What It Does in Easy 3D Studio'],
             rows: [
+              ['begin_modeling_session', 'Locks manual Studio controls while an AI agent executes multi-step edits (auto-expires after 90s without edits).'],
+              ['finish_modeling_session', 'Unlocks manual Studio controls after completing or abandoning a model.'],
               ['get_scene_info', 'Inspects current project name, units, build plate size, and every part with exact mm bounds.'],
               ['clear_scene', 'Clears the build plate to start a clean 3D model.'],
               ['add_primitive', 'Inserts any of the 11 primitives (cube, sphere, cylinder, cone, torus, prism, pyramid, wedge, tube, capsule, gear) at exact mm dimensions and position.'],
@@ -420,9 +448,10 @@ http_headers = { "Authorization" = "Bearer YOUR_MCP_TOKEN_HERE" }`,
             type: 'bullets',
             items: [
               '401 Unauthorized: Confirm your Authorization header starts with "Bearer " (including the space) and matches the active token in Settings → MCP Agent Bridge.',
-              'Command Queued / No Live Tab: Keep at least one Easy 3D Studio browser tab open so the WebSocket bridge executes commands live.',
-              'Token Changed After Restart: If Settings reports a session token, copy the new token after restarting. The Windows desktop app normally stores its token securely on this computer.',
-              'Never Share Public Tokens: If a token is ever pasted into a screenshot or public log, click Regenerate Token immediately inside Settings → MCP Agent Bridge.',
+              'Antigravity Plugin Not Listed Yet: Antigravity has no manual Refresh button—newly installed plugins work in your next chat turn, and restarting Antigravity refreshes the Plugins sidebar.',
+              'Localhost & Port 31860: Easy 3D Studio Desktop always binds to http://127.0.0.1:31860/mcp. External IP access requires explicit firewall/NAT rules.',
+              'Command Queued / No Live Tab: Keep Easy 3D Studio open so the WebSocket bridge executes commands live.',
+              'Rotate Compromised Tokens: If a token is ever pasted into a screenshot or public log, click Rotate next to Bearer Auth Token in Settings → MCP Agent Bridge (which also syncs the local Antigravity plugin).',
             ],
           },
         ],

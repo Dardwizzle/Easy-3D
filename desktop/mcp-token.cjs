@@ -27,4 +27,19 @@ function loadDesktopMcpToken(safeStorage, userDataPath) {
   }
 }
 
-module.exports = { loadDesktopMcpToken };
+function rotateDesktopMcpToken(safeStorage, userDataPath) {
+  const token = crypto.randomBytes(24).toString('hex');
+  if (!safeStorage.isEncryptionAvailable()) return { token, persistent: false };
+  const file = path.join(userDataPath, 'mcp-token.bin');
+  try {
+    fs.mkdirSync(userDataPath, { recursive: true });
+    const temporary = file + '.tmp';
+    fs.writeFileSync(temporary, safeStorage.encryptString(token), { mode: 0o600 });
+    fs.renameSync(temporary, file);
+    return { token, persistent: true };
+  } catch {
+    return { token, persistent: false };
+  }
+}
+
+module.exports = { loadDesktopMcpToken, rotateDesktopMcpToken };

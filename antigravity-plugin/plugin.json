@@ -1,0 +1,15 @@
+{
+  "name": "easy-3d-studio",
+  "displayName": "Easy 3D Studio",
+  "version": "1.0.0",
+  "description": "Connects to a local Easy 3D Studio instance over MCP to build, modify, combine, hollow, emboss, and arrange 3D-printable models in millimeters.",
+  "author": "Eutopian Trader, LLC",
+  "homepage": "https://github.com/Dardwizzle/Easy-3D",
+  "repository": "https://github.com/Dardwizzle/Easy-3D",
+  "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "Inspect the current Easy 3D Studio scene and list all parts with their dimensions",
+    "Create a 60x40x25 mm 3D-printable project enclosure with a hollowed interior and embossed label",
+    "Lay all parts flat on the build plate and frame an isometric camera view"
+  ]
+}

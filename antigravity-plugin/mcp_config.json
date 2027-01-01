@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "studio": {
+      "serverUrl": "http://127.0.0.1:31860/mcp",
+      "headers": {
+        "Authorization": "Bearer ${EASY3D_TOKEN}"
+      },
+      "variables": [
+        {
+          "name": "EASY3D_TOKEN",
+          "description": "In Easy 3D Studio, open Edit → Settings → MCP Agent Bridge and click Copy next to Bearer Auth Token (paste only the token, without 'Bearer ').",
+          "secret": true
+        }
+      ]
+    }
+  }
+}

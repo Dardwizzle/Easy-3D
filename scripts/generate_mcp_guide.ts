@@ -725,39 +725,34 @@ async function main() {
             { text: 'Copy', bold: true },
             { text: ' next to the ' },
             { text: 'MCP Endpoint URL', bold: true },
-            { text: ' field. It will end with ' },
-            { text: '/mcp', code: true },
-            { text: ' (for example, ' },
-            { text: 'https://your-easy3d-host.run.app/mcp', code: true },
-            { text: ' or ' },
-            { text: 'http://localhost:3000/mcp', code: true },
-            { text: ' when self-hosting locally).' },
+            { text: ' field. On Easy 3D Studio Desktop this is fixed to ' },
+            { text: 'http://127.0.0.1:31860/mcp', code: true },
+            { text: ' (external IP access requires explicit firewall/NAT configuration).' },
           ]),
           stepItem('4', 'Reveal and Copy the Bearer Auth Token', [
             { text: 'Click the eye icon to reveal your ' },
             { text: 'Bearer Auth Token', bold: true },
             { text: ', or click ' },
             { text: 'Copy', bold: true },
-            { text: ' directly to place the raw hex token on your clipboard.' },
+            { text: ' directly to place the raw hex token (without the ' },
+            { text: 'Bearer ', code: true },
+            { text: 'prefix) on your clipboard.' },
           ]),
 
           spacer(80),
 
-          calloutBox('warning', 'Session Token vs. Persistent MCP_AUTH_TOKEN Secret', [
+          calloutBox('warning', 'Desktop Persistent Token vs. Standalone Server Token', [
             [
-              { text: 'By default, Easy 3D generates a fresh 48-character ' },
-              { text: 'ephemeral session token', bold: true },
-              { text: ' each time the server restarts. If you do not want to update your AI client configuration after server restarts, define a persistent ' },
+              { text: 'Easy 3D Studio Desktop', bold: true },
+              { text: ' generates a 48-character Bearer token on first launch and stores it securely using Windows credential protection so it persists across restarts. For standalone Node/dev servers, set a persistent ' },
               { text: 'MCP_AUTH_TOKEN', code: true },
-              { text: ' environment variable (in AI Studio Secrets or your ' },
-              { text: '.env', code: true },
-              { text: ' file). When configured, Easy 3D locks to that token automatically.' },
+              { text: ' environment variable (otherwise an ephemeral session token is generated on each restart).' },
             ],
             [
               { text: 'Security Note: ', bold: true },
-              { text: 'Never commit config files containing your Bearer token to public Git repositories. If a session token is exposed, click ' },
+              { text: 'Never commit config files containing your Bearer token to public Git repositories. If a token is exposed, click ' },
               { text: 'Rotate', bold: true },
-              { text: ' in the MCP Agent Bridge tab to immediately revoke it.' },
+              { text: ' in the MCP Agent Bridge tab to immediately revoke it (on Desktop this also syncs your local Antigravity plugin).' },
             ],
           ]),
 
@@ -806,44 +801,65 @@ async function main() {
           ]),
 
           // 3.2 Google Antigravity
-          subHeading('3.2 Google Antigravity (IDE & Agent)'),
+          subHeading('3.2 Google Antigravity (Desktop App, IDE & CLI)'),
           richPara([
-            { text: 'Google Antigravity manages remote MCP servers through ' },
-            { text: 'mcp_config.json', code: true },
-            { text: '. You can open it directly inside the Antigravity IDE via the agent panel menu: ' },
-            { text: '... → MCP Servers → Manage MCP Servers → View raw config', bold: true },
-            { text: ', or edit it directly at ' },
-            { text: '~/.gemini/antigravity/mcp_config.json', code: true },
-            { text: ' (global) or ' },
-            { text: '.agents/mcp_config.json', code: true },
-            { text: ' (workspace).' },
+            { text: 'Choose any of these three ways to connect Easy 3D Studio to Google Antigravity:' },
+          ]),
+          bulletItem([
+            { text: 'One-Click Desktop Installer (Recommended): ', bold: true },
+            { text: 'In Easy 3D Studio, open ' },
+            { text: 'Edit → Settings → MCP Agent Bridge', bold: true },
+            { text: ', select the ' },
+            { text: 'Antigravity', bold: true },
+            { text: ' tab, and click ' },
+            { text: 'Install Antigravity Plugin', bold: true },
+            { text: '. This writes the complete plugin bundle (icon, skill, rules, and live token) into ' },
+            { text: '~/.gemini/config/plugins/easy-3d-studio', code: true },
+            { text: '.' },
+          ]),
+          bulletItem([
+            { text: 'One-Line CLI Setup: ', bold: true },
+            { text: 'Run ' },
+            { text: 'agy mcp add --type http --header "Authorization: Bearer <YOUR_MCP_TOKEN>" easy-3d-studio http://127.0.0.1:31860/mcp', code: true },
+            { text: '.' },
+          ]),
+          bulletItem([
+            { text: 'GitHub / Marketplace Plugin: ', bold: true },
+            { text: 'Install the plugin, open ' },
+            { text: 'Plugins → Installed → Easy 3D Studio', bold: true },
+            { text: ', click ' },
+            { text: 'Copy', bold: true },
+            { text: ' next to Bearer Auth Token in Easy 3D Studio, and paste the raw token (without ' },
+            { text: 'Bearer ', code: true },
+            { text: ') into the ' },
+            { text: 'EASY3D_TOKEN', code: true },
+            { text: ' field.' },
           ]),
           codeBlock(
-            '~/.gemini/antigravity/mcp_config.json (Google Antigravity)',
+            '~/.gemini/config/mcp_config.json (Google Antigravity manual config)',
             `{
   "mcpServers": {
-    "easy-3d": {
-      "serverUrl": "<ENDPOINT_URL>",
+    "easy-3d-studio": {
+      "serverUrl": "http://127.0.0.1:31860/mcp",
       "headers": {
         "Authorization": "Bearer <YOUR_MCP_TOKEN>"
-      },
-      "timeoutSeconds": 60
+      }
     }
   }
 }`
           ),
           spacer(60),
-          calloutBox('warning', 'Important Antigravity Schema Detail', [
+          calloutBox('warning', 'Important Antigravity Schema & UI Cache Details', [
             [
-              { text: 'Antigravity strictly requires the key ' },
+              { text: 'Antigravity strictly requires ' },
               { text: 'serverUrl', code: true },
-              { text: ' for Streamable HTTP endpoints. Using ' },
+              { text: ' (not ' },
               { text: 'url', code: true },
               { text: ' or ' },
               { text: 'httpUrl', code: true },
-              { text: ' will cause Antigravity to ignore or fail to connect to the server. After saving, click ' },
-              { text: 'Refresh', bold: true },
-              { text: ' inside Manage MCP Servers.' },
+              { text: ') in ' },
+              { text: '~/.gemini/config/mcp_config.json', code: true },
+              { text: ' (%USERPROFILE%\\.gemini\\config\\mcp_config.json on Windows). Antigravity has no manual Refresh button: newly installed plugins work automatically on your next chat turn, and restarting Antigravity updates the Plugins sidebar list.' },
             ],
           ]),
 
@@ -1051,8 +1067,8 @@ codex mcp add easy_3d --url "<ENDPOINT_URL>" --bearer-token-env-var EASY3D_MCP_T
             { text: 'Expected Result: ', bold: true },
             { text: 'HTTP ' },
             { text: '200 OK', code: true },
-            { text: ' returning a JSON-RPC payload listing all 16 Easy 3D tools (starting with ' },
-            { text: 'get_scene_info', code: true },
+            { text: ' returning a JSON-RPC payload listing all 18 Easy 3D tools (starting with ' },
+            { text: 'begin_modeling_session', code: true },
             { text: '). If you receive HTTP ' },
             { text: '401 Unauthorized', code: true },
             { text: ', re-copy the Bearer token from ' },
@@ -1081,10 +1097,12 @@ codex mcp add easy_3d --url "<ENDPOINT_URL>" --bearer-token-env-var EASY3D_MCP_T
           // SECTION 5: COMPLETE TOOL & RESOURCE REFERENCE
           // ======================================================================
           sectionHeading('05', 'MCP Tools, Resources & Coordinate Reference', true),
-          subHeading('5.1 Available MCP Tools (16)'),
+          subHeading('5.1 Available MCP Tools (18)'),
           styledTable(
             ['Tool Name', 'Purpose', 'Key Parameters'],
             [
+              [{ text: 'begin_modeling_session', code: true }, { text: 'Lock manual Studio controls during multi-step AI edits (90s idle timeout)' }, { text: '(none)' }],
+              [{ text: 'finish_modeling_session', code: true }, { text: 'Unlock manual Studio controls after completing or abandoning a model' }, { text: '(none)' }],
               [{ text: 'get_scene_info', code: true }, { text: 'Inspect project, units, build plate, and all parts with mm bounds' }, { text: '(none)' }],
               [{ text: 'clear_scene', code: true }, { text: 'Clear the build plate to start fresh' }, { text: 'projectName?' }],
               [{ text: 'add_primitive', code: true }, { text: 'Create cube, sphere, cylinder, cone, torus, prism, pyramid, wedge, tube, capsule, or gear' }, { text: 'kind, widthMm, heightMm, depthMm, x, y, z, color, dropToGround' }],
@@ -1166,9 +1184,9 @@ codex mcp add easy_3d --url "<ENDPOINT_URL>" --bearer-token-env-var EASY3D_MCP_T
                 { text: 'Configure the client for Streamable HTTP (not legacy SSE). For Claude Desktop, use npx -y mcp-remote.' },
               ],
               [
-                { text: 'Antigravity ignores server', bold: true },
-                { text: 'Config uses "url" or "httpUrl" instead of Antigravity’s required "serverUrl" key.' },
-                { text: 'Rename the field to "serverUrl" in mcp_config.json and click Refresh in Manage MCP Servers.' },
+                { text: 'Antigravity ignores server or plugin not listed', bold: true },
+                { text: 'Config uses "url"/"httpUrl" instead of "serverUrl", or UI cache hasn’t refreshed.' },
+                { text: 'Use "serverUrl" in ~/.gemini/config/mcp_config.json (or Install Antigravity Plugin). New plugins work on your next chat turn; restart Antigravity to update the Plugins sidebar.' },
               ],
               [
                 { text: 'Response says "command queued"', bold: true },
