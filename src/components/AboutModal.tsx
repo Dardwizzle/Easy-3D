@@ -8,6 +8,7 @@ import {
   X,
   AlertCircle,
 } from 'lucide-react';
+import { PayPalMark } from './PayPalMark';
 
 declare const __APP_VERSION__: string;
 
@@ -329,6 +330,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose }) => {
                 color: 'var(--e3d-accent-fg)',
               }}
             >
+              <PayPalMark />
               Donate
               <ExternalLink className="w-3 h-3" />
             </a>

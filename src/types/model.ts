@@ -142,6 +142,10 @@ export interface ThemeConfig {
   uiBg: string;
   uiSurface: string;
   viewportBg: string;
+  measurementColor: string;
+  plateColor: string;
+  minorGridColor: string;
+  majorGridColor: string;
 }
 
 export const ACCENT_PRESETS: Record<Exclude<AccentPreset, 'custom'>, { label: string; primary: string; secondary: string }> = {

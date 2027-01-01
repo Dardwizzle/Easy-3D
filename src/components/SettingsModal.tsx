@@ -33,7 +33,7 @@ import {
 } from '../types/model';
 import type { McpBridgeStatusResponse } from '../types/mcp';
 import type { HelpGuideId } from '../data/helpGuides';
-import { DEFAULT_APP_SETTINGS, DEFAULT_LIGHT_THEME, DEFAULT_THEME } from '../engine/storage';
+import { DEFAULT_APP_SETTINGS, switchThemeMode } from '../engine/storage';
 import { downloadSupportDoc } from '../engine/fileIO';
 import {
   CHAT_MCP_SERVICES, LOCAL_MCP_CLIENTS, getAntigravityCliCommand, getLocalMcpSetup,
@@ -339,13 +339,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const applyMode = (nextMode: 'dark' | 'light') => {
-    const base = nextMode === 'dark' ? DEFAULT_THEME : DEFAULT_LIGHT_THEME;
-    onChangeTheme({
-      ...base,
-      accentPreset: theme.accentPreset,
-      primaryAccent: theme.primaryAccent,
-      secondaryAccent: theme.secondaryAccent,
-    });
+    onChangeTheme(switchThemeMode(theme, nextMode));
   };
 
   return (

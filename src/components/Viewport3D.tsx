@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { DEFAULT_LIGHT_THEME, DEFAULT_THEME } from '../engine/storage';
 import {
   ActiveTool,
   BooleanOp,
@@ -332,9 +333,16 @@ function createMaterialForPart(
 
 function createUnitGridShaderMaterial(
   units: Units,
-  isDark: boolean
+  theme: ThemeConfig
 ): THREE.ShaderMaterial {
   const isMm = units === 'mm';
+  const isDark = theme.mode === 'dark';
+  const defaults = isDark ? DEFAULT_THEME : DEFAULT_LIGHT_THEME;
+  // The grid shader writes display colors directly. Preserve the brighter inch grid for stock themes.
+  const minor = !isMm && theme.minorGridColor === defaults.minorGridColor
+    ? defaults.majorGridColor : theme.minorGridColor;
+  const major = !isMm && theme.majorGridColor === defaults.majorGridColor
+    ? (isDark ? '#eff4f8' : '#010206') : theme.majorGridColor;
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -344,28 +352,8 @@ function createUnitGridShaderMaterial(
     uniforms: {
       uMinorStep: { value: isMm ? 1.0 : MM_PER_INCH },
       uMajorStep: { value: isMm ? 10.0 : MM_PER_INCH * 5.0 },
-      uMinorColor: {
-        value: new THREE.Color(
-          isMm
-            ? isDark
-              ? '#94a3b8'
-              : '#475569'
-            : isDark
-            ? '#cbd5e1'
-            : '#1e293b'
-        ),
-      },
-      uMajorColor: {
-        value: new THREE.Color(
-          isMm
-            ? isDark
-              ? '#cbd5e1'
-              : '#1e293b'
-            : isDark
-            ? '#f8fafc'
-            : '#0f172a'
-        ),
-      },
+      uMinorColor: { value: new THREE.Color(minor).convertLinearToSRGB() },
+      uMajorColor: { value: new THREE.Color(major).convertLinearToSRGB() },
       uMinorOpacity: { value: isMm ? (isDark ? 0.34 : 0.28) : isDark ? 0.68 : 0.58 },
       uMajorOpacity: { value: isMm ? (isDark ? 0.72 : 0.62) : isDark ? 0.9 : 0.8 },
     },
@@ -2677,7 +2665,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
     // Solid shadow-receiving build plate base surface
     const plateMat = new THREE.MeshStandardMaterial({
-      color: theme.mode === 'dark' ? 0x272727 : 0xe4eaf2,
+      color: theme.plateColor,
       roughness: 0.78,
       metalness: 0.12,
       polygonOffset: true,
@@ -2695,7 +2683,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
     // Razor-sharp world-space anti-aliased 1-unit grid (exact 1 mm × 1 mm or 1 in × 1 in squares)
     if (buildPlate.showGrid) {
-      const gridShaderMat = createUnitGridShaderMaterial(units, theme.mode === 'dark');
+      const gridShaderMat = createUnitGridShaderMaterial(units, theme);
       const gridOverlay = new THREE.Mesh(
         new THREE.PlaneGeometry(effWidthMm, effDepthMm),
         gridShaderMat
@@ -2819,7 +2807,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     }
 
     eng.requestRender();
-  }, [buildPlate, units, theme.mode, theme.primaryAccent, parts]);
+  }, [buildPlate, units, theme.mode, theme.primaryAccent, theme.plateColor, theme.minorGridColor, theme.majorGridColor, parts]);
 
   // ============================================================================
   // 6. Sync Live Split Plane Preview
@@ -2883,6 +2871,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     const eng = engineRef.current;
     if (!eng) return;
 
+    const snapMaterial = eng.snapMarker.material as THREE.MeshBasicMaterial;
+    snapMaterial.color.set(theme.measurementColor);
     while (eng.measureGroup.children.length > 0) {
       const c = eng.measureGroup.children[0];
       eng.measureGroup.remove(c);
@@ -2914,27 +2904,28 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     };
 
     if (activeTool === 'measure') {
+      const measureColorHex = new THREE.Color(theme.measurementColor).getHex();
       if (measureState.mode === 'distance') {
-        if (measureState.pointA) addMarker(measureState.pointA.position, 0xfacc15);
-        if (measureState.pointB) addMarker(measureState.pointB.position, 0x38bdf8);
+        if (measureState.pointA) addMarker(measureState.pointA.position, measureColorHex);
+        if (measureState.pointB) addMarker(measureState.pointB.position, measureColorHex);
         if (measureState.pointA && measureState.pointB) {
-          addLine(measureState.pointA.position, measureState.pointB.position, 0xfacc15);
+          addLine(measureState.pointA.position, measureState.pointB.position, measureColorHex);
         }
       } else if (measureState.mode === 'edge' && measureState.edgeInfo) {
-        addMarker(measureState.edgeInfo.start, 0x22c55e);
-        addMarker(measureState.edgeInfo.end, 0x22c55e);
-        addLine(measureState.edgeInfo.start, measureState.edgeInfo.end, 0x22c55e);
+        addMarker(measureState.edgeInfo.start, measureColorHex);
+        addMarker(measureState.edgeInfo.end, measureColorHex);
+        addLine(measureState.edgeInfo.start, measureState.edgeInfo.end, measureColorHex);
       } else if (measureState.mode === 'face' && measureState.faceInfo) {
         const c = measureState.faceInfo.center;
         const n = measureState.faceInfo.normal;
-        addMarker(c, 0xf97316);
-        addLine(c, [c[0] + n[0] * 18, c[1] + n[1] * 18, c[2] + n[2] * 18], 0xf97316);
+        addMarker(c, measureColorHex);
+        addLine(c, [c[0] + n[0] * 18, c[1] + n[1] * 18, c[2] + n[2] * 18], measureColorHex);
       }
     }
 
     eng.updateMeasureOverlay();
     eng.requestRender();
-  }, [activeTool, measureState, units]);
+  }, [activeTool, measureState, units, theme.measurementColor]);
 
   // ============================================================================
   // 8. Handle Smooth Camera Preset Transitions

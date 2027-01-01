@@ -6,7 +6,6 @@ import {
   Download,
   FileText,
   FolderOpen,
-  Heart,
   Minus,
   Moon,
   Palette,
@@ -19,6 +18,7 @@ import {
   Undo2,
   Redo2,
 } from 'lucide-react';
+import { PayPalMark } from './PayPalMark';
 import {
   ActiveTool,
   BuildPlateConfig,
@@ -500,7 +500,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                       onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                     >
                       <span className="flex items-center gap-2 whitespace-nowrap">
-                        <Heart className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--e3d-accent)' }} />
+                        <PayPalMark />
                         Donate via PayPal...
                       </span>
                     </button>

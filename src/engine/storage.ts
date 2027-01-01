@@ -1,4 +1,5 @@
 import {
+  ACCENT_PRESETS,
   AppSettings,
   CustomPrinterProfile,
   ProjectSnapshot,
@@ -48,6 +49,7 @@ export async function rememberRecentProject(snapshot: ProjectSnapshot): Promise<
   }
 }
 const THEME_STORAGE_KEY = 'easy3d_theme_v1';
+const SAVED_THEMES_KEY = 'easy3d_saved_themes_v1';
 const TOOLBAR_STORAGE_KEY = 'easy3d_toolbar_v1';
 const SETTINGS_STORAGE_KEY = 'easy3d_settings_v1';
 const CUSTOM_PRINTERS_STORAGE_KEY = 'easy3d_custom_printers_v1';
@@ -121,6 +123,10 @@ export const DEFAULT_THEME: ThemeConfig = {
   uiBg: '#121212',
   uiSurface: '#202020',
   viewportBg: '#191919',
+  plateColor: '#272727',
+  minorGridColor: '#4c5d7a',
+  majorGridColor: '#98aac0',
+  measurementColor: '#facc15',
 };
 
 export const DEFAULT_LIGHT_THEME: ThemeConfig = {
@@ -131,6 +137,10 @@ export const DEFAULT_LIGHT_THEME: ThemeConfig = {
   uiBg: '#eef1f5',
   uiSurface: '#ffffff',
   viewportBg: '#dde3ec',
+  plateColor: '#e4eaf2',
+  minorGridColor: '#101724',
+  majorGridColor: '#03060b',
+  measurementColor: '#facc15',
 };
 
 export const DEFAULT_TOOLBAR: ToolbarVisibility = {
@@ -155,6 +165,54 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   rightPanelWidth: 312,
 };
 
+export function switchThemeMode(theme: ThemeConfig, mode: ThemeConfig['mode']): ThemeConfig {
+  if (theme.mode === mode) return theme;
+  const previous = theme.mode === 'dark' ? DEFAULT_THEME : DEFAULT_LIGHT_THEME;
+  const next = mode === 'dark' ? DEFAULT_THEME : DEFAULT_LIGHT_THEME;
+  return {
+    ...next,
+    accentPreset: theme.accentPreset,
+    primaryAccent: theme.primaryAccent,
+    secondaryAccent: theme.secondaryAccent,
+    measurementColor: theme.measurementColor,
+    plateColor: theme.plateColor === previous.plateColor ? next.plateColor : theme.plateColor,
+    minorGridColor: theme.minorGridColor === previous.minorGridColor ? next.minorGridColor : theme.minorGridColor,
+    majorGridColor: theme.majorGridColor === previous.majorGridColor ? next.majorGridColor : theme.majorGridColor,
+  };
+}
+
+export interface SavedTheme {
+  name: string;
+  theme: ThemeConfig;
+}
+
+export function loadSavedThemes(): SavedTheme[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVED_THEMES_KEY) ?? '[]');
+    if (!Array.isArray(saved)) return [];
+    return saved.filter((entry) => {
+      if (typeof entry?.name !== 'string' || !entry.name.trim() || !entry.theme) return false;
+      const { mode, accentPreset, ...colors } = entry.theme;
+      return (mode === 'light' || mode === 'dark') &&
+        (accentPreset === 'custom' || Object.hasOwn(ACCENT_PRESETS, accentPreset)) &&
+        Object.keys(DEFAULT_THEME).every(key =>
+          key === 'mode' || key === 'accentPreset' || /^#[0-9a-f]{6}$/i.test(colors[key])
+        );
+    });
+  } catch {
+    return [];
+  }
+}
+
+export function saveThemes(themes: SavedTheme[]): boolean {
+  try {
+    localStorage.setItem(SAVED_THEMES_KEY, JSON.stringify(themes));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function loadThemeConfig(): ThemeConfig {
   try {
     const raw = localStorage.getItem(THEME_STORAGE_KEY);
@@ -169,7 +227,8 @@ export function loadThemeConfig(): ThemeConfig {
       if (saved.accentPreset === 'blue' && saved.primaryAccent === '#3b82f6' &&
           saved.secondaryAccent === '#38bdf8') return DEFAULT_THEME;
     }
-    return { ...DEFAULT_THEME, ...saved };
+    const defaults = saved.mode === 'light' ? DEFAULT_LIGHT_THEME : DEFAULT_THEME;
+    return { ...defaults, ...saved };
   } catch {
     return DEFAULT_THEME;
   }

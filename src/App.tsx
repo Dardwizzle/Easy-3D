@@ -54,8 +54,7 @@ import {
 } from './engine/fileIO';
 import {
   DEFAULT_APP_SETTINGS,
-  DEFAULT_LIGHT_THEME,
-  DEFAULT_THEME,
+  switchThemeMode,
   loadAppSettings,
   loadAutosaveSnapshot,
   loadRecentProjects,
@@ -1952,13 +1951,7 @@ export default function App() {
         themeMode={theme.mode}
         onToggleThemeMode={() => {
           const nextMode = theme.mode === 'dark' ? 'light' : 'dark';
-          const base = nextMode === 'dark' ? DEFAULT_THEME : DEFAULT_LIGHT_THEME;
-          setTheme({
-            ...base,
-            accentPreset: theme.accentPreset,
-            primaryAccent: theme.primaryAccent,
-            secondaryAccent: theme.secondaryAccent,
-          });
+          setTheme(switchThemeMode(theme, nextMode));
         }}
         canUndo={past.length > 0}
         canRedo={future.length > 0}

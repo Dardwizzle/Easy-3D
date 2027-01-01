@@ -6,7 +6,10 @@ import {
   ThemeConfig,
   ToolbarVisibility,
 } from '../types/model';
-import { DEFAULT_LIGHT_THEME, DEFAULT_THEME, DEFAULT_TOOLBAR } from '../engine/storage';
+import {
+  DEFAULT_LIGHT_THEME, DEFAULT_THEME, DEFAULT_TOOLBAR,
+  loadSavedThemes, saveThemes, switchThemeMode,
+} from '../engine/storage';
 
 interface ThemeAndCustomizeModalProps {
   mode: 'theme' | 'toolbars' | null;
@@ -34,16 +37,37 @@ export const ThemeAndCustomizeModal: React.FC<ThemeAndCustomizeModalProps> = ({
   toolbarVisibility,
   onChangeToolbar,
 }) => {
+  const [savedThemes, setSavedThemes] = React.useState(loadSavedThemes);
+  const [themeName, setThemeName] = React.useState('');
+  const [message, setMessage] = React.useState('');
+  const [pending, setPending] = React.useState<'replace' | 'delete' | null>(null);
+  React.useEffect(() => {
+    setMessage('');
+    setPending(null);
+    setThemeName('');
+    if (mode === 'theme') setSavedThemes(loadSavedThemes());
+  }, [mode]);
+
   if (!mode) return null;
 
+  const name = themeName.trim();
+  const existing = savedThemes.find(item => item.name.toLowerCase() === name.toLowerCase());
+  const saveNamedTheme = (remove: boolean) => {
+    if (!name) return;
+    const next = savedThemes.filter(item => item !== existing);
+    if (!remove) next.push({ name, theme: { ...theme } });
+    if (!saveThemes(next)) {
+      setMessage('Could not save changes. Check local storage.');
+      return;
+    }
+    setSavedThemes(next);
+    setPending(null);
+    setMessage(remove ? 'Theme deleted.' : 'Theme saved on this computer.');
+    if (remove) setThemeName('');
+  };
+
   const setDarkOrLight = (targetMode: 'dark' | 'light') => {
-    const base = targetMode === 'dark' ? DEFAULT_THEME : DEFAULT_LIGHT_THEME;
-    onChangeTheme({
-      ...base,
-      accentPreset: theme.accentPreset,
-      primaryAccent: theme.primaryAccent,
-      secondaryAccent: theme.secondaryAccent,
-    });
+    onChangeTheme(switchThemeMode(theme, targetMode));
   };
 
   const applyAccentPreset = (preset: Exclude<AccentPreset, 'custom'>) => {
@@ -91,6 +115,68 @@ export const ThemeAndCustomizeModal: React.FC<ThemeAndCustomizeModalProps> = ({
         <div className="p-4 space-y-5 max-h-[75vh] overflow-y-auto">
           {mode === 'theme' ? (
             <>
+              <div className="space-y-2 text-xs">
+                <label className="block font-semibold" htmlFor="saved-theme">Saved Themes</label>
+                <div className="flex gap-2">
+                  <select
+                    id="saved-theme"
+                    className="min-w-0 flex-1 rounded border px-2 py-1.5"
+                    style={{ backgroundColor: 'var(--e3d-surface-2)', borderColor: 'var(--e3d-border)' }}
+                    value={existing?.name ?? ''}
+                    onChange={event => {
+                      setThemeName(event.target.value);
+                      setPending(null);
+                      setMessage('');
+                    }}
+                  >
+                    <option value="">Choose a saved theme</option>
+                    {savedThemes.map(item => <option key={item.name} value={item.name}>{item.name}</option>)}
+                  </select>
+                  <button type="button" disabled={!existing} className="px-2 cursor-pointer disabled:opacity-50"
+                    onClick={() => {
+                      if (!existing) return;
+                      onChangeTheme({ ...existing.theme });
+                      setPending(null);
+                      setMessage('Theme loaded.');
+                    }}>
+                    Load
+                  </button>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    aria-label="Theme name"
+                    placeholder="Theme name"
+                    value={themeName}
+                    maxLength={48}
+                    className="min-w-0 flex-1 rounded border px-2 py-1.5"
+                    style={{ backgroundColor: 'var(--e3d-bg)', borderColor: 'var(--e3d-border)' }}
+                    onChange={event => {
+                      setThemeName(event.target.value);
+                      setPending(null);
+                      setMessage('');
+                    }}
+                  />
+                  <button type="button" disabled={!name} className="px-2 py-1.5 rounded cursor-pointer disabled:opacity-50"
+                    style={{ backgroundColor: 'var(--e3d-accent)', color: 'var(--e3d-accent-fg)' }}
+                    onClick={() => existing ? setPending('replace') : saveNamedTheme(false)}>
+                    Save Theme
+                  </button>
+                  {existing && (
+                    <button type="button" className="cursor-pointer px-1 py-1.5" onClick={() => setPending('delete')}>
+                      Delete
+                    </button>
+                  )}
+                </div>
+                {pending && (
+                  <div className="flex items-center gap-3">
+                    <span className="flex-1 break-all">{pending === 'delete' ? 'Delete' : 'Replace'} “{existing?.name}”?</span>
+                    <button type="button" className="underline cursor-pointer" onClick={() => saveNamedTheme(pending === 'delete')}>Confirm</button>
+                    <button type="button" className="cursor-pointer" onClick={() => setPending(null)}>Cancel</button>
+                  </div>
+                )}
+                <p role="status">{message}</p>
+              </div>
+
               {/* Dark / Light Mode */}
               <div className="space-y-2">
                 <span className="text-xs font-semibold block">Appearance Mode</span>
@@ -162,6 +248,10 @@ export const ThemeAndCustomizeModal: React.FC<ThemeAndCustomizeModalProps> = ({
                   { label: 'UI Background', key: 'uiBg' as const },
                   { label: 'Panel Surface', key: 'uiSurface' as const },
                   { label: '3D Viewport Background', key: 'viewportBg' as const },
+                  { label: 'Build Plate', key: 'plateColor' as const },
+                  { label: 'Minor Grid Lines', key: 'minorGridColor' as const },
+                  { label: 'Major Grid Lines', key: 'majorGridColor' as const },
+                  { label: 'Measurement Lines & Markers', key: 'measurementColor' as const },
                 ].map((item) => (
                   <div key={item.key} className="flex items-center justify-between text-xs">
                     <span style={{ color: 'var(--e3d-text-muted)' }}>{item.label}</span>
@@ -169,6 +259,7 @@ export const ThemeAndCustomizeModal: React.FC<ThemeAndCustomizeModalProps> = ({
                       <span className="font-mono text-[11px] uppercase">{theme[item.key]}</span>
                       <input
                         type="color"
+                        aria-label={item.label}
                         value={theme[item.key]}
                         onChange={(e) =>
                           onChangeTheme({
