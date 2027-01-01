@@ -247,7 +247,7 @@ function createEasy3DMcpServer(): McpServer {
     name: 'easy-3d-modeling-studio',
     version: '1.0.0',
   }, {
-    instructions: 'For a model requiring multiple edits, call begin_modeling_session before editing and finish_modeling_session when finished, including on errors. This locks manual Studio controls during the session. Sessions expire after 90 seconds without edits.',
+    instructions: 'Easy 3D Studio uses millimeters (mm) in a right-handed Y-up coordinate system (X = width left/right, Y = height up/down, Z = depth front/back), with the build plate at Y = 0 centered at (0, 0, 0). For any model requiring multiple edits, call begin_modeling_session before editing and finish_modeling_session when finished, including on errors (this locks manual Studio controls; sessions expire after 90 seconds without edits). Call get_scene_info before modifying an existing scene, and confirm with the user before calling clear_scene if parts already exist. Set dropToGround: false for elevated parts or boolean cutters. Ensure full 3D overlap before subtract_parts or intersect_parts, and overlap components by at least 0.5 mm before combine_parts so exported meshes remain watertight for 3D printing.',
   });
   for (const [name, active] of [['begin_modeling_session', true], ['finish_modeling_session', false]] as const) {
     server.registerTool(name, { description: active
@@ -982,6 +982,17 @@ async function startServer() {
       viewportClients.delete(ws);
     });
   });
+
+  if (typeof process.send === 'function') {
+    process.on('message', (msg: unknown) => {
+      if (msg && typeof msg === 'object' && (msg as { type?: string; token?: unknown }).type === 'mcp:set-token') {
+        const next = (msg as { token?: unknown }).token;
+        if (typeof next === 'string' && /^[a-f0-9]{48}$/.test(next)) {
+          activeAuthToken = next;
+        }
+      }
+    });
+  }
 
   httpServer.listen(PORT, '127.0.0.1', () => {
     const address = httpServer.address();

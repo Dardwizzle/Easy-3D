@@ -36,9 +36,25 @@ import type { HelpGuideId } from '../data/helpGuides';
 import { DEFAULT_APP_SETTINGS, DEFAULT_LIGHT_THEME, DEFAULT_THEME } from '../engine/storage';
 import { downloadSupportDoc } from '../engine/fileIO';
 import {
-  CHAT_MCP_SERVICES, LOCAL_MCP_CLIENTS, getLocalMcpSetup,
+  CHAT_MCP_SERVICES, LOCAL_MCP_CLIENTS, getAntigravityCliCommand, getLocalMcpSetup,
   type ChatMcpService, type LocalMcpClient,
 } from '../engine/mcpClientSetup';
+
+interface AntigravityPluginStatus {
+  installed: boolean;
+  pluginDir: string;
+  tokenMatches: boolean;
+}
+
+interface Easy3dDesktopBridge {
+  getAntigravityPluginStatus?: () => Promise<AntigravityPluginStatus>;
+  installAntigravityPlugin?: () => Promise<{ ok: boolean; pluginDir?: string; updated?: boolean; error?: string }>;
+  rotateDesktopMcpToken?: () => Promise<{ ok: boolean; authToken?: string; persistent?: boolean; antigravitySynced?: boolean; error?: string }>;
+}
+
+function getDesktopBridge(): Easy3dDesktopBridge | undefined {
+  return (window as Window & { easy3dDesktop?: Easy3dDesktopBridge }).easy3dDesktop;
+}
 
 export type SettingsTab = 'general' | 'printer' | 'viewport' | 'appearance' | 'shortcuts' | 'mcp';
 
@@ -139,6 +155,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [mcpTesting, setMcpTesting] = useState(false);
   const [mcpTestResult, setMcpTestResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [rotatingToken, setRotatingToken] = useState(false);
+  const [tokenNotice, setTokenNotice] = useState<string | null>(null);
+  const [antigravityStatus, setAntigravityStatus] = useState<AntigravityPluginStatus | null>(null);
+  const [installingAntigravity, setInstallingAntigravity] = useState(false);
+  const [antigravityNotice, setAntigravityNotice] = useState<string | null>(null);
+
+  const desktopBridge = getDesktopBridge();
+
+  const refreshAntigravityStatus = useCallback(async () => {
+    if (!desktopBridge?.getAntigravityPluginStatus) {
+      setAntigravityStatus(null);
+      return;
+    }
+    try {
+      const status = await desktopBridge.getAntigravityPluginStatus();
+      setAntigravityStatus(status);
+    } catch {
+      setAntigravityStatus(null);
+    }
+  }, [desktopBridge]);
 
   const fetchMcpStatus = useCallback(async (quiet = false) => {
     if (!quiet) setMcpLoading(true);
@@ -165,11 +200,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     if (!open || tab !== 'mcp') return;
     setMcpStatus(null);
     setMcpTestResult(null);
+    setTokenNotice(null);
+    setAntigravityNotice(null);
     if (!settings.mcpEnabled) return;
     void fetchMcpStatus();
+    void refreshAntigravityStatus();
     const timer = window.setInterval(() => void fetchMcpStatus(true), 2000);
     return () => window.clearInterval(timer);
-  }, [open, tab, settings.mcpEnabled, fetchMcpStatus]);
+  }, [open, tab, settings.mcpEnabled, fetchMcpStatus, refreshAntigravityStatus]);
 
   useEffect(() => {
     if (!open) return;
@@ -195,7 +233,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleRotateToken = async () => {
     setRotatingToken(true);
     setMcpError(null);
+    setTokenNotice(null);
     try {
+      if (mcpStatus?.tokenSource === 'desktop' && desktopBridge?.rotateDesktopMcpToken) {
+        const res = await desktopBridge.rotateDesktopMcpToken();
+        if (!res.ok || !res.authToken) {
+          throw new Error(res.error || 'Failed to rotate desktop token.');
+        }
+        setMcpStatus((prev) => (prev ? { ...prev, authToken: res.authToken! } : prev));
+        await refreshAntigravityStatus();
+        setTokenNotice(
+          res.antigravitySynced
+            ? 'Token rotated and synced to the Antigravity plugin.'
+            : 'Token rotated. Update any connected AI clients with the new token.'
+        );
+        return;
+      }
       const resp = await fetch('/api/mcp/token/rotate', {
         method: 'POST',
         headers: { 'X-Requested-With': 'Easy3D-Studio' },
@@ -211,6 +264,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setMcpError(err instanceof Error ? err.message : 'Could not rotate token.');
     } finally {
       setRotatingToken(false);
+    }
+  };
+
+  const handleInstallAntigravityPlugin = async () => {
+    if (!desktopBridge?.installAntigravityPlugin) return;
+    setInstallingAntigravity(true);
+    setMcpError(null);
+    setAntigravityNotice(null);
+    try {
+      const res = await desktopBridge.installAntigravityPlugin();
+      if (!res.ok) {
+        throw new Error(res.error || 'Failed to install Antigravity plugin.');
+      }
+      await refreshAntigravityStatus();
+      setAntigravityNotice(
+        'Installed to ~/.gemini/config/plugins/easy-3d-studio. Ready in your next Antigravity chat (restart Antigravity to see it in the Plugins sidebar).'
+      );
+    } catch (err) {
+      setMcpError(err instanceof Error ? err.message : 'Failed to install Antigravity plugin.');
+    } finally {
+      setInstallingAntigravity(false);
     }
   };
 
@@ -1246,11 +1320,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             borderColor: 'var(--e3d-border)',
                             color: 'var(--e3d-text)',
                           }}
+                          title="Copy raw Bearer token (without 'Bearer ' prefix)"
                         >
                           {copiedKey === 'token' ? <Check className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5" />}
                           {copiedKey === 'token' ? 'Copied' : 'Copy'}
                         </button>
-                        {mcpStatus?.tokenSource === 'ephemeral' && (
+                        {(mcpStatus?.tokenSource === 'ephemeral' ||
+                          (mcpStatus?.tokenSource === 'desktop' && Boolean(desktopBridge?.rotateDesktopMcpToken))) && (
                           <button
                             type="button"
                             disabled={rotatingToken}
@@ -1261,12 +1337,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               borderColor: 'var(--e3d-border)',
                               color: 'var(--e3d-text)',
                             }}
-                            title="Generate a fresh Bearer token (revokes the previous session token)"
+                            title="Generate a fresh Bearer token (revokes the previous token)"
                           >
                             {rotatingToken ? '...' : 'Rotate'}
                           </button>
                         )}
                       </div>
+                      {tokenNotice && (
+                        <p className="text-[11px] text-green-500">{tokenNotice}</p>
+                      )}
                     </div>
                   </div>
 
@@ -1299,6 +1378,99 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <p className="text-xs leading-relaxed" style={{ color: 'var(--e3d-text-muted)' }}>
                       {snippet.instructions}
                     </p>
+
+                    {mcpClientTab === 'antigravity' && (
+                      <div className="space-y-2">
+                        {desktopBridge?.installAntigravityPlugin && (
+                          <div
+                            className="rounded-lg border p-2.5 flex flex-wrap items-center justify-between gap-2"
+                            style={{
+                              backgroundColor: 'var(--e3d-surface-2)',
+                              borderColor: 'var(--e3d-border)',
+                            }}
+                          >
+                            <div className="space-y-0.5">
+                              <div className="text-xs font-semibold">Antigravity Plugin (One-Click Setup)</div>
+                              <div className="text-[11px]" style={{ color: 'var(--e3d-text-muted)' }}>
+                                {antigravityStatus?.installed
+                                  ? antigravityStatus.tokenMatches
+                                    ? 'Installed & synced with your current token'
+                                    : 'Installed — token out of date'
+                                  : 'Not installed yet (~/.gemini/config/plugins/easy-3d-studio)'}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={installingAntigravity || !mcpStatus?.authToken}
+                              onClick={handleInstallAntigravityPlugin}
+                              className="px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer shrink-0 disabled:opacity-40"
+                              style={{
+                                backgroundColor: 'var(--e3d-accent)',
+                                color: 'var(--e3d-accent-fg)',
+                              }}
+                            >
+                              {installingAntigravity
+                                ? 'Installing...'
+                                : antigravityStatus?.installed
+                                  ? antigravityStatus.tokenMatches
+                                    ? 'Reinstall Antigravity Plugin'
+                                    : 'Sync Antigravity Token'
+                                  : 'Install Antigravity Plugin'}
+                            </button>
+                            {antigravityNotice && (
+                              <p className="w-full text-[11px] text-green-500 leading-relaxed">
+                                {antigravityNotice}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                        <div
+                          className="rounded-lg border px-3 py-2 flex items-center justify-between gap-2"
+                          style={{
+                            backgroundColor: 'var(--e3d-bg)',
+                            borderColor: 'var(--e3d-border)',
+                          }}
+                        >
+                          <code
+                            className="text-[11px] font-mono truncate select-all"
+                            style={{ color: 'var(--e3d-text)' }}
+                          >
+                            {getAntigravityCliCommand(
+                              mcpStatus?.mcpEndpointUrl || `${window.location.origin}/mcp`,
+                              mcpStatus?.authToken || '<YOUR_MCP_TOKEN>'
+                            )}
+                          </code>
+                          <button
+                            type="button"
+                            disabled={!mcpStatus?.authToken}
+                            onClick={() =>
+                              mcpStatus?.authToken &&
+                              copyText(
+                                'agy-cli',
+                                getAntigravityCliCommand(
+                                  mcpStatus?.mcpEndpointUrl || `${window.location.origin}/mcp`,
+                                  mcpStatus.authToken
+                                )
+                              )
+                            }
+                            className="flex items-center gap-1 text-[11px] font-medium cursor-pointer shrink-0 disabled:opacity-40"
+                            style={{ color: 'var(--e3d-accent)' }}
+                          >
+                            {copiedKey === 'agy-cli' ? (
+                              <>
+                                <Check className="w-3 h-3" />
+                                Copied
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3 h-3" />
+                                Copy CLI
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     <div
                       className="rounded-lg border overflow-hidden"
@@ -1365,7 +1537,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {/* Available 3D Modeling Tools Catalog */}
                   <div className="space-y-1.5">
                     <span className="text-xs font-medium block">
-                      Exposed 3D Modeling Tools ({mcpStatus?.tools.length ?? 16})
+                      Exposed 3D Modeling Tools ({mcpStatus?.tools.length ?? 18})
                     </span>
                     <div
                       className="rounded-lg border divide-y max-h-44 overflow-y-auto text-xs"

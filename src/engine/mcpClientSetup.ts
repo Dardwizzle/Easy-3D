@@ -57,7 +57,7 @@ export function getLocalMcpSetup(client: LocalMcpClient, endpoint: string, token
     case 'antigravity':
       return {
         filename: '~/.gemini/config/mcp_config.json',
-        instructions: 'In Antigravity, open Plugins → Installed → MCP Servers. Use Copy Config File Path to locate your config, merge this entry, and reload MCP servers.',
+        instructions: 'Use Install Antigravity Plugin below (Windows Desktop), run the agy CLI command, or merge this JSON into ~/.gemini/config/mcp_config.json (%USERPROFILE%\\.gemini\\config\\mcp_config.json on Windows). Antigravity has no manual Refresh button: new plugins work on your next chat turn, and restarting Antigravity updates the Plugins sidebar.',
         code: servers({ serverUrl: endpoint, headers: { Authorization: header } }),
       };
     case 'cursor':
@@ -82,4 +82,8 @@ export function getLocalMcpSetup(client: LocalMcpClient, endpoint: string, token
           ' -d \'{"jsonrpc":"2.0","id":1,"method":"tools/list"}\'',
       };
   }
+}
+
+export function getAntigravityCliCommand(endpoint: string, token: string): string {
+  return `agy mcp add --type http --header "Authorization: Bearer ${token}" easy-3d-studio ${endpoint}`;
 }
